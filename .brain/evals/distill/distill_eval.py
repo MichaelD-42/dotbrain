@@ -9,6 +9,7 @@ tool-less `claude -p` call, and string-matches the proposals against the case's 
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -25,8 +26,25 @@ from retrieval import NESTED_ENV  # noqa: E402
 JOBS = ("corrections", "conflicts")
 
 
+CURLY = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "`": None})
+
+
 def norm(s):
-    return " ".join(str(s).replace("`", "").lower().split())
+    return " ".join(str(s).translate(CURLY).lower().split())
+
+
+def contains(hay, quote):
+    """Quote in hay, also when hay elides the quote's middle with an ellipsis (2+ words kept each side)."""
+    hay, w = norm(hay), norm(quote).split()
+    if " ".join(w) in hay:
+        return True
+    segs = re.split(r"\s*(?:\u2026|\.\.\.)\s*", hay)
+    return any(
+        a.endswith(" ".join(w[:i])) and b.startswith(" ".join(w[j:]))
+        for a, b in zip(segs, segs[1:])
+        for i in range(2, len(w) - 1)
+        for j in range(i, len(w) - 1)
+    )
 
 
 def job(kind):
@@ -34,23 +52,27 @@ def job(kind):
 
 
 def strip_brain(target):
-    t = norm(target)
-    return t[len(".brain/") :] if t.startswith(".brain/") else t
+    return re.sub(r"^(?:\.?/)*(?:\.brain/)?", "", norm(target))
 
 
 def score_case(case, proposals):
     """Caught/missed expected quotes, decoy hits (false) and everything else (unplanned).
 
     A quote may sit in evidence or text: a replaced decision is named by its `Delete:` text.
-    Decoys are checked against evidence only, since that is what the proposal was drawn from.
+    `"field": "text"` restricts it to text, to check which side of a contradiction gets deleted.
+    Decoys are checked against evidence only, since that is what the proposal was drawn from,
+    and a proposal that caught something is never false.
     """
     props = [p if isinstance(p, dict) else None for p in proposals]
 
     def matches(p, e):
         return (
             p is not None
-            and norm(p.get("kind", "")) == e["kind"]
-            and norm(e["quote"]) in norm(f"{p.get('evidence', '')} {p.get('text', '')}")
+            and re.sub(r"[ _]", "-", norm(p.get("kind", ""))) == e["kind"]
+            and contains(
+                p.get("text", "") if e.get("field") == "text" else f"{p.get('evidence', '')} | {p.get('text', '')}",
+                e["quote"],
+            )
             and (
                 "target" not in e
                 or strip_brain(p.get("target", "")) == strip_brain(e["target"])
@@ -64,11 +86,11 @@ def score_case(case, proposals):
         used.update(hits)
     false, unplanned = [], []
     for i, (raw, p) in enumerate(zip(proposals, props)):
-        if p is not None and any(
-            norm(d) in norm(p.get("evidence", "")) for d in case["decoys"]
-        ):
+        if i in used:
+            continue
+        if p is not None and any(contains(p.get("evidence", ""), d) for d in case["decoys"]):
             false.append(raw)
-        elif i not in used:
+        else:
             unplanned.append(raw)
     planted = {j: sum(job(e["kind"]) == j for e in case["expect"]) for j in JOBS}
     hits = {
@@ -153,7 +175,7 @@ def ask(case, model, path):
         path.with_suffix(".err").write_text(r.stderr)
 
 
-def score_dir(results):
+def score_dir(results, write=True):
     cases = {c["id"]: c for c in load_cases()}
     rows = []
     for f in sorted(results.glob("*.json")):
@@ -164,6 +186,8 @@ def score_dir(results):
         try:
             out = json.loads(f.read_text())
             row["cost"] = out.get("total_cost_usd", 0.0)
+            if out.get("is_error"):
+                raise ValueError(f"claude -p reported an error: {out.get('result')}")
             proposals = parse_proposals(out.get("result") or "")
             if not isinstance(proposals, list):
                 raise ValueError("model output is not a JSON array")
@@ -179,7 +203,8 @@ def score_dir(results):
                 unplanned=[],
             )
         rows.append(row)
-    (results / "scores.json").write_text(json.dumps(rows, indent=1))
+    if write:
+        (results / "scores.json").write_text(json.dumps(rows, indent=1))
     print(summarize(rows))
     for r in rows:
         tag = f"{r['id']}.{r['repeat']}"
@@ -203,9 +228,11 @@ def main():
     r.add_argument("--workers", type=int, default=4)
     s = sub.add_parser("score")
     s.add_argument("results", type=Path)
+    # Off by default: re-scoring after cases.jsonl changed would rewrite a recorded result.
+    s.add_argument("--write", action="store_true", help="overwrite RESULTS_DIR/scores.json")
     a = ap.parse_args()
     if a.cmd == "score":
-        return score_dir(a.results)
+        return score_dir(a.results, write=a.write)
 
     cases = [c for c in load_cases() if not a.only or c["id"] in a.only.split(",")]
     results = HERE / "results" / time.strftime("%Y%m%d-%H%M%S")

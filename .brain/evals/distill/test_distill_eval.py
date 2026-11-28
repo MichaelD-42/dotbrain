@@ -74,6 +74,32 @@ class ScoreTest(unittest.TestCase):
         self.assertEqual((len(s["false"]), len(s["unplanned"])), (1, 2))
 
 
+class MatchingTest(unittest.TestCase):
+    def test_text_field_checks_which_side_is_deleted(self):
+        case = {"expect": [{"kind": "conflict", "quote": "keep the old one", "target": "decisions.md", "field": "text"}], "decoys": []}
+        wrong = {"kind": "conflict", "target": "decisions.md", "text": "Delete: use the new one", "evidence": "keep the old one vs use the new one"}
+        right = {**wrong, "text": "Delete: keep the old one"}
+        self.assertEqual(distill_eval.score_case(case, [wrong])["missed"], ["keep the old one"])
+        self.assertEqual(distill_eval.score_case(case, [right])["missed"], [])
+
+    def test_catch_that_also_quotes_a_decoy_is_not_false(self):
+        p = {"kind": "decision", "evidence": "we keep the cache local. go ahead and commit it"}
+        s = distill_eval.score_case(CASE, [p])
+        self.assertEqual((s["hits"]["corrections"], s["false"]), (1, []))
+
+    def test_target_and_kind_spelling_variants_match(self):
+        case = {"expect": [{"kind": "user-memory", "quote": "two plain sentences are enough", "target": "rubrics/x.md"}], "decoys": []}
+        for target in ("./rubrics/x.md", "/.brain/rubrics/x.md", ".brain/rubrics/x.md"):
+            for kind in ("user memory", "User_Memory"):
+                p = {"kind": kind, "target": target, "evidence": "Two plain sentences are enough."}
+                self.assertEqual(distill_eval.score_case(case, [p])["missed"], [], (kind, target))
+
+    def test_quote_across_an_ellipsis_or_curly_quotes(self):
+        self.assertTrue(distill_eval.contains("he said “stop giving me … lists for summaries” today", 'stop giving me bullet lists for summaries'))
+        self.assertTrue(distill_eval.contains("it’s fast enough today", "it's fast enough today"))
+        self.assertFalse(distill_eval.contains("stop giving me ... cake", "stop giving me bullet lists"))
+
+
 class CasesTest(unittest.TestCase):
     def setUp(self):
         self.cases = distill_eval.load_cases()
@@ -99,7 +125,7 @@ class CasesTest(unittest.TestCase):
                 self.assertGreaterEqual(len(q.split()), 4, (c["id"], q))
 
     def test_prompts_dont_name_the_kind(self):
-        banned = re.compile(r"\b(record|decision|backlog|glossary|rubric)s?\b", re.I)
+        banned = re.compile(r"\b(record|decision|backlog|glossary|rubric|project)s?\b", re.I)
         for c in self.cases:
             for x in c["exchanges"]:
                 self.assertIsNone(banned.search(x["prompt"]), (c["id"], x["prompt"]))
@@ -152,6 +178,22 @@ class RunnerTest(unittest.TestCase):
             [row] = json.loads((Path(d) / "scores.json").read_text())
             self.assertTrue((Path(d) / f"{case['id']}.0.err").is_file())
         self.assertTrue(row["error"])
+
+    def test_score_dir_can_leave_scores_json_alone(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "scores.json").write_text("recorded")
+            with contextlib.redirect_stdout(io.StringIO()):
+                distill_eval.score_dir(Path(d), write=False)
+            self.assertEqual((Path(d) / "scores.json").read_text(), "recorded")
+
+    def test_is_error_payload_is_an_error_row(self):
+        case = distill_eval.load_cases()[0]
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / f"{case['id']}.0.json").write_text(json.dumps({"is_error": True, "result": "API Error: []"}))
+            with contextlib.redirect_stdout(io.StringIO()):
+                distill_eval.score_dir(Path(d))
+            [row] = json.loads((Path(d) / "scores.json").read_text())
+        self.assertIn("API Error", row["error"])
 
     def test_score_dir_scores_saved_replies_and_errors(self):
         case = distill_eval.load_cases()[0]

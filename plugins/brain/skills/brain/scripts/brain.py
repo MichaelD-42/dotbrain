@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Project brain. `init` scaffolds .brain/; `context` prints the SessionStart digest (silent without .brain/)."""
+"""Project brain. `init` scaffolds .brain/; `context` prints the SessionStart digest; `nudge` is the Stop hook.
+
+Both hooks are silent without .brain/.
+"""
 
 import json
 import os
@@ -9,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 SEED = {
-    ".gitignore": "# Machine-local: distill job state, and proposals drafted from one person's transcripts.\n.distill-*\nproposals/\n",
+    ".gitignore": "# Machine-local: distill and journal-nudge state, and proposals drafted from one person's transcripts.\n.distill-*\n.journal-nudge\nproposals/\n",
     "glossary.md": "# Glossary\n\n<!-- One `## Term` heading per entry, definition below it. Alphabetical. -->\n",
     "backlog.md": "# Backlog\n\n<!-- `- [ ] item` open, `- [x] item` done. Newest open items at the top. -->\n",
     "decisions.md": "# Decisions\n\n<!-- Append `## YYYY-MM-DD: choice`, then one paragraph of at most ~80 words: why, then `Lost:`. A decision that replaces another deletes it and says `Replaces: <old heading>`; git history keeps the old one. -->\n",
@@ -145,8 +148,40 @@ def maybe_distill(b):
         )
 
 
+NUDGE = (
+    "There are commits the journal hasn't seen. If this work changed, found or ruled out something a "
+    "later session needs, add an entry to .brain/journal/ with the brain skill; otherwise just stop."
+)
+
+
+def last_commit(root, *pathspec):
+    r = subprocess.run(["git", "log", "-1", "--format=%ct", "--", *pathspec],
+                       cwd=root, capture_output=True, text=True)
+    return int(r.stdout) if r.returncode == 0 and r.stdout.strip() else 0
+
+
+def nudge(root):
+    """Stop hook: continue the turn once per batch of commits newer than the journal, so long sessions journal as they go."""
+    b = root / ".brain"
+    event = json.loads(sys.stdin.read() or "{}")
+    if not b.is_dir() or event.get("stop_hook_active") or os.environ.get("BRAIN_DISTILL_CHILD"):
+        return
+    work = last_commit(root, ".", ":(exclude).brain/journal/*.md")
+    stamp = b / ".journal-nudge"
+    try:
+        nudged = int(stamp.read_text())  # the commit time already nudged about, not wall-clock time
+    except (OSError, ValueError):
+        nudged = 0
+    entries = [p.stat().st_mtime for p in (b / "journal").glob("*.md")]
+    if work <= max([nudged, last_commit(root, ".brain/journal/*.md"), *entries]):
+        return
+    stamp.write_text(f"{work}\n")
+    # additionalContext continues the turn like decision=block, without the UI flagging a hook error
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "Stop", "additionalContext": NUDGE}}))
+
+
 def main(argv):
-    cmds = {"init": init, "context": context}
+    cmds = {"init": init, "context": context, "nudge": nudge}
     if len(argv) != 2 or argv[1] not in cmds:
         sys.exit(f"usage: brain.py {{{'|'.join(cmds)}}}")
     cmds[argv[1]](Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()))

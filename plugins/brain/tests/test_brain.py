@@ -107,5 +107,100 @@ class ContextTest(BrainCase):
         self.assertIn("20 more", ctx)
 
 
+class NudgeTest(BrainCase):
+    """The Stop hook asks for a journal entry once per batch of commits the journal hasn't seen."""
+
+    T = 1_800_000_000  # fixed epoch seconds, so commit times and mtimes never tie by accident
+
+    def setUp(self):
+        super().setUp()
+        run(self.root, "init")
+        self.git("init", "-q")
+        self.commit("code.py", self.T)
+
+    def git(self, *args, at=None):
+        env = {
+            **os.environ,
+            "GIT_AUTHOR_NAME": "t",
+            "GIT_AUTHOR_EMAIL": "t@t",
+            "GIT_COMMITTER_NAME": "t",
+            "GIT_COMMITTER_EMAIL": "t@t",
+        }
+        if at:
+            env["GIT_AUTHOR_DATE"] = env["GIT_COMMITTER_DATE"] = f"@{at} +0000"
+        subprocess.run(
+            ["git", *args], cwd=self.root, env=env, check=True, capture_output=True
+        )
+
+    def commit(self, rel, at, text="x"):
+        self.write(rel, text + str(at))
+        self.git("add", "-A")
+        self.git("commit", "-qm", rel, at=at)
+
+    def journal(self, mtime):
+        p = self.root / ".brain/journal/2027-01-15.md"
+        p.write_text("# 2027-01-15\n\n## entry\n")
+        os.utime(p, (mtime, mtime))
+
+    def nudge(self, active=False, **env):
+        r = subprocess.run(
+            [sys.executable, str(SCRIPT), "nudge"],
+            input=json.dumps({"hook_event_name": "Stop", "stop_hook_active": active}),
+            capture_output=True,
+            text=True,
+            cwd=self.root,
+            env={**os.environ, "CLAUDE_PROJECT_DIR": str(self.root), **env},
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout) if r.stdout.strip() else None
+
+    def test_commit_newer_than_journal_blocks_once(self):
+        self.journal(self.T - 100)
+        out = self.nudge()
+        self.assertIn("journal", out["hookSpecificOutput"]["additionalContext"])
+        self.assertIsNone(self.nudge())  # same commits: no second nudge
+
+    def test_new_commit_after_a_nudge_nudges_again(self):
+        self.commit(".brain/journal/2027-01-14.md", self.T - 100)  # tracked, so the next commit can't sweep it in
+        self.nudge()
+        self.commit("more.py", self.T + 10**6)  # well after the stamp's wall-clock time
+        self.assertIsNotNone(self.nudge())
+
+    def test_journal_newer_than_commits_is_quiet(self):
+        self.journal(self.T + 100)
+        self.assertIsNone(self.nudge())
+
+    def test_committing_the_entry_with_code_is_quiet(self):
+        # the entry is written, then committed together with the work it describes
+        self.write(".brain/journal/2027-01-15.md", "# 2027-01-15\n\n## entry\n")
+        os.utime(self.root / ".brain/journal/2027-01-15.md", (self.T + 5, self.T + 5))
+        self.commit("feature.py", self.T + 50)
+        self.assertIsNone(self.nudge())
+
+    def test_quiet_when_already_continuing_from_a_stop_hook(self):
+        self.journal(self.T - 100)
+        self.assertIsNone(self.nudge(active=True))
+
+    def test_quiet_in_nested_distill_and_eval_sessions(self):
+        self.journal(self.T - 100)
+        self.assertIsNone(self.nudge(BRAIN_DISTILL_CHILD="1"))
+
+    def test_quiet_without_brain_or_git(self):
+        for d in (".brain", ".git"):
+            subprocess.run(["rm", "-rf", str(self.root / d)], check=True)
+            self.assertIsNone(self.nudge(), d)
+
+    def test_stamp_is_gitignored(self):
+        self.journal(self.T - 100)
+        self.nudge()
+        r = subprocess.run(
+            ["git", "status", "--porcelain"],
+            cwd=self.root,
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotIn(".journal-nudge", r.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

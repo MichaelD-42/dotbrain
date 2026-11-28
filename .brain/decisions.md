@@ -31,3 +31,6 @@ Replaces: the append-only rule in "Drop recording-decisions". Superseded entries
 
 ## 2026-11-28: A decision is a heading and one paragraph of at most ~80 words
 The heading states the choice; the body gives why and `Lost:`. How it was built stays out, because code and git hold that. Entries had crept to 110 words of implementation detail, which the digest and every search pay for. A decision needing more is usually two. Lost: room for nuance, which belongs in the journal or a spec.
+
+## 2026-11-28: Journal on a Stop-hook nudge per batch of new commits, not at session end
+Long sessions and loops may never end, and compaction drops what wasn't written, so the Stop hook continues the turn once when commits are newer than the journal and lets Claude decide whether an entry is due. Commits mark milestones; one nudge per batch keeps it quiet. Lost: journaling uncommitted work, and one extra short turn per committing iteration in a fast loop.

@@ -39,7 +39,8 @@ if you cannot say what a failure looks like, skip it.
 - glossary: a term the user uses with a project-specific meaning. Target `glossary.md`. Text is \
 `## Term` and one or two sentences.
 - decision: a choice the user made, with why. Target `decisions.md`. Text is `## YYYY-MM-DD: choice` \
-and one paragraph. If it replaces an existing decision, say so, and add a conflict proposal for the old one.
+and one paragraph of at most 80 words: why, then `Lost:`. If it replaces an existing decision, start the paragraph \
+with `Replaces: <old heading>` and add a conflict proposal deleting the old one.
 - backlog: work the user deferred. Target `backlog.md`. Text is one `- [ ] item` line.
 - user-memory: a preference about how Claude works in general (tone, formatting, workflow), \
 not about this project. Target `user-memory`. Listed so it is not lost; it does not belong in `.brain/`.
@@ -47,13 +48,13 @@ Skip one-off task instructions, approvals ("commit it", "go ahead"), plain quest
 the existing brain already says.
 
 2. Check the existing brain itself for consistency and propose kind "conflict" for each problem:
-- two decisions that contradict each other where the older has no `Superseded by` line;
+- two decisions that contradict each other (the older one should be deleted);
+- a decision longer than about 80 words, or describing how something was built rather than what was chosen and why;
 - an open backlog item that the decisions or journal show is done, dropped or no longer applies;
 - a glossary term defined twice, or used elsewhere against its definition;
 - a rubric criterion that contradicts a decision or another criterion.
-Target the file to change. Text is the exact edit: for a replaced decision, the line \
-`Superseded by YYYY-MM-DD: <new heading>` to add under the old heading; for a stale backlog item, the \
-ticked or removed line; otherwise the corrected entry. Evidence quotes both conflicting entries.
+Target the file to change. Text is the exact edit: for a replaced decision, \
+`Delete: <old heading>`; for a stale backlog item, the ticked or removed line; otherwise the corrected entry. Evidence quotes both conflicting entries.
 
 An empty result is normal for both jobs. Return only a JSON array, no prose: \
 [{{"kind": ..., "target": ..., "text": ..., "evidence": "<exact quote>", "session": ..., "timestamp": ...}}] \

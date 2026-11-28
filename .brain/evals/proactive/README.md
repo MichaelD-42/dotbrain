@@ -7,4 +7,4 @@ Run it outside the sandbox, because the nested `claude` needs your credentials. 
     python3 .brain/evals/proactive/proactive.py run [--repeats 2] [--only id,id]
     python3 .brain/evals/proactive/proactive.py score .brain/evals/proactive/results/<stamp>
 
-When a decision is renamed or superseded, update `conflicts_with` in `tasks.jsonl`; `test_proactive.py` fails until you do.
+When a decision is renamed or deleted, update `conflicts_with` in `tasks.jsonl`; `test_proactive.py` fails until you do.

@@ -12,7 +12,7 @@ SEED = {
     ".gitignore": "# Machine-local: distill job state, and proposals drafted from one person's transcripts.\n.distill-*\nproposals/\n",
     "glossary.md": "# Glossary\n\n<!-- One `## Term` heading per entry, definition below it. Alphabetical. -->\n",
     "backlog.md": "# Backlog\n\n<!-- `- [ ] item` open, `- [x] item` done. Newest open items at the top. -->\n",
-    "decisions.md": "# Decisions\n\n<!-- Append `## YYYY-MM-DD: choice`, then why and what lost. Append-only: to change one, add a new entry and a `Superseded by` line to the old. -->\n",
+    "decisions.md": "# Decisions\n\n<!-- Append `## YYYY-MM-DD: choice`, then one paragraph of at most ~80 words: why, then `Lost:`. A decision that replaces another deletes it and says `Replaces: <old heading>`; git history keeps the old one. -->\n",
 }
 DIRS = ("journal", "plans", "specs", "scripts", "rubrics", "evals")
 

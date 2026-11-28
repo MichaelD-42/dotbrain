@@ -32,7 +32,7 @@ In a repository, ask Claude to set up `.brain/` (the brain skill runs `brain.py 
 |---|---|
 | `glossary.md` | project terms a newcomer would misread, `## Term` each |
 | `backlog.md` | deferred work as `- [ ]` lines |
-| `decisions.md` | choices that would otherwise be relitigated, with why and what lost; append-only, a replaced decision gets a `Superseded by` line |
+| `decisions.md` | choices that would otherwise be relitigated, a heading and at most ~80 words: why and what lost; a replaced decision is deleted, git keeps it |
 | `journal/YYYY-MM-DD.md` | what happened, what was learned, what's next |
 | `plans/`, `specs/` | superpowers plans and specs, instead of `docs/superpowers/` |
 | `rubrics/` | the project's quality bar per kind of output, one checkable criterion per line |
@@ -49,7 +49,7 @@ When the digest lists a pending proposals file, go through it with Claude: accep
 
 The same hook checks `.brain/.distill-stamp`. If the stamp is missing or a week old, the hook updates it and starts `distill.py` in the background. Distill reads `~/.claude/projects/*/*.jsonl` and keeps only your own prompts made inside this repo, deduplicated across forked sessions. It pairs each prompt with the end of the reply it answered and asks a tool-less `claude -p` which ones were corrections, preferences or quality bars worth keeping. The answers go to `.brain/proposals/<date>.md`, and the next session's digest lists that file. Only repos you open get distilled, and each run covers everything since the previous stamp. The stamp, log, status and proposals are machine-local and gitignored. A failed run shows up in the digest.
 
-Distill also checks the brain itself: decisions that contradict each other without a `Superseded by` line, open backlog items that the decisions or journal show are done or obsolete, a term defined two ways, a rubric that contradicts a decision. Each problem becomes a `conflict` proposal with the exact edit that fixes it. This is the only enforcement there is. Nothing blocks rewriting an old decision; git history and the weekly check catch it.
+Distill also checks the brain itself: decisions that contradict each other or run past the length limit, open backlog items that the decisions or journal show are done or obsolete, a term defined two ways, a rubric that contradicts a decision. Each problem becomes a `conflict` proposal with the exact edit that fixes it. This is the only enforcement there is; git history keeps whatever an edit removes.
 
 ## Results
 
@@ -73,3 +73,7 @@ An installed plugin is a copy in `~/.claude/plugins/cache/`, so edits here reach
 - **Changing this repo:** read the digest, then search `.brain/` before re-deciding anything. `decisions.md` records why the layout is what it is.
 - **Tests:** `uv run pytest` from the root. A new eval's tests go next to it and into `testpaths` in `pyproject.toml`.
 - **Evals:** an eval that tests Claude must stage a copy of the repo without `.brain/evals/`, as `stage()` in `.brain/evals/retrieval/retrieval.py` does, so the answer keys never reach the session under test.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

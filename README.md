@@ -33,6 +33,7 @@ In a repository, ask Claude to set up `.brain/` (the brain skill runs `brain.py 
 | `glossary.md` | project terms a newcomer would misread, `## Term` each |
 | `backlog.md` | deferred work as `- [ ]` lines, deleted once done |
 | `capabilities.md` | what the project can do, a dated line per shipped capability, newest first |
+| `principles.md` | the repo's engineering standard, twelve rules adapted from Uncle Bob's [ub-mode](https://github.com/unclebob/ub-mode) (MIT), headings shown in every digest; edit it to fit the repo |
 | `decisions.md` | choices that would otherwise be relitigated, a heading and at most ~80 words: why and what lost; a replaced decision is deleted, git keeps it |
 | `journal/YYYY-MM-DD.md` | what happened, what was learned, what's next |
 | `plans/`, `specs/` | superpowers plans and specs, instead of `docs/superpowers/` |

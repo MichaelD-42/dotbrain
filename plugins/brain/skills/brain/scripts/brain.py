@@ -6,6 +6,7 @@ Both hooks are silent without .brain/.
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
@@ -18,10 +19,12 @@ SEED = {
     "capabilities.md": "# Capabilities\n\n<!-- What the project can do now, like a changelog: `- YYYY-MM-DD: capability`, newest at the top. Add a line when work ships, typically the backlog item it closes. -->\n",
     "decisions.md": "# Decisions\n\n<!-- Append `## YYYY-MM-DD: choice`, then one paragraph of at most ~80 words: why, then `Lost:`. A decision that replaces another deletes it and says `Replaces: <old heading>`; git history keeps the old one. -->\n",
 }
+# Seeded engineering standard, adapted from ub-mode; a file so its sixty lines stay out of this one.
+TEMPLATE = Path(__file__).with_name("principles.md")
 DIRS = ("journal", "plans", "specs", "scripts", "rubrics", "evals")
 
 GUIDE = """\
-This repo keeps its project knowledge in `.brain/`: glossary.md, backlog.md, capabilities.md, decisions.md, \
+This repo keeps its project knowledge in `.brain/`: glossary.md, backlog.md, capabilities.md, decisions.md, principles.md, \
 journal/YYYY-MM-DD.md, plans/, specs/, scripts/, rubrics/, evals/.
 - Before calling work done, check it against any `.brain/rubrics/` file for that kind of artifact, \
 and run any `.brain/evals/` suite that covers what you changed.
@@ -57,6 +60,8 @@ def init(root):
     for name, text in SEED.items():
         if not (b / name).exists():
             (b / name).write_text(text)
+    if not (b / "principles.md").exists():
+        shutil.copyfile(TEMPLATE, b / "principles.md")
     print(f"brain ready at {b}")
 
 
@@ -78,6 +83,8 @@ def digest(b):
                 pending,
             )
         )
+    if p := headings(b / "principles.md"):
+        sections.append(("Principles (.brain/principles.md)", p))
     backlog = [l[6:].strip() for l in lines(b / "backlog.md") if l.startswith("- [ ] ")]
     if backlog:
         sections.append(("Open backlog", capped(backlog, CAPS["backlog"])))

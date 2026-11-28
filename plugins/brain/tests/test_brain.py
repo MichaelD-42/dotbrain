@@ -54,6 +54,23 @@ class InitTest(BrainCase):
         self.assertFalse((b / "adr").exists())
         self.assertFalse((self.root / ".adr-dir").exists())
 
+    def test_seeds_principles(self):
+        run(self.root, "init")
+        text = (self.root / ".brain/principles.md").read_text()
+        heads = [l for l in text.splitlines() if l.startswith("## ")]
+        self.assertEqual(len(heads), 12)
+        self.assertTrue(heads[0].startswith("## Foundational Thinking:"))
+        self.assertTrue(heads[-1].startswith("## Model the Domain:"))
+        for s in ("Robert C. Martin", "CRAP < 10", "0.8"):
+            self.assertIn(s, text)
+        for s in ("Laziness", "Subtract Before You Add", "Fix Root Causes"):
+            self.assertNotIn(s, text)
+
+    def test_rerun_keeps_edited_principles(self):
+        self.write(".brain/principles.md", "# Principles\n## Mine: only this\n")
+        run(self.root, "init")
+        self.assertEqual((self.root / ".brain/principles.md").read_text(), "# Principles\n## Mine: only this\n")
+
     def test_rerun_keeps_existing_content(self):
         self.write(".brain/backlog.md", "- [ ] mine\n")
         r = run(self.root, "init")
@@ -99,6 +116,15 @@ class ContextTest(BrainCase):
             self.assertIn(s, ctx)
         for s in ("done one", "ancient"):
             self.assertNotIn(s, ctx)
+
+    def test_digest_lists_principles(self):
+        run(self.root, "init")
+        self.write(".brain/backlog.md", "- [ ] open one\n")
+        ctx = self.context()
+        self.assertIn("Attack the Premise:", ctx)
+        self.assertLess(ctx.index("Principles (.brain/principles.md)"), ctx.index("Open backlog"))
+        (self.root / ".brain/principles.md").unlink()
+        self.assertNotIn("Principles", self.context())
 
     def test_backlog_capped(self):
         run(self.root, "init")

@@ -1,6 +1,6 @@
 ---
 name: brain
-description: Use when writing to a repo's .brain/ (journaling work, adding a glossary term, backlog item, capability or decision) or when setting up .brain/ in a repo that lacks one
+description: Use when writing to a repo's .brain/ (journaling work, adding a glossary term, backlog item, capability, principle or decision) or when setting up .brain/ in a repo that lacks one
 allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/brain.py *)
 ---
 
@@ -17,6 +17,7 @@ allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/brain.py *)
 | `glossary.md` | A project term, acronym or overloaded word comes up that a newcomer would misread | `## Term`, then one to three sentences. Alphabetical. |
 | `backlog.md` | Work is deferred, a follow-up is spotted, or the user says "later" | `- [ ] item` at the top. Delete the line when the work is done or dropped; git history keeps it |
 | `capabilities.md` | Work ships that changes what the project can do, typically closing a backlog item | `- YYYY-MM-DD: capability` at the top, stated as what it does now, like a changelog line |
+| `principles.md` | The repo's engineering standard changes | `## Name: rule in one line`, then bullets. Seeded from ub-mode; edit it to fit the repo, and keep each heading to one line because the digest lists them |
 | `decisions.md` | A choice is made that someone would otherwise relitigate: costly to reverse, or a real choice between alternatives | Append `## YYYY-MM-DD: choice`, the heading stating the choice, then one paragraph of at most ~80 words: why in one or two sentences, then `Lost:` in one. Leave out how it was built; code and git hold that. A decision that needs more is usually two |
 | `journal/YYYY-MM-DD.md` | Before ending a session that changed something, found something, or hit a dead end, and whenever the Stop hook says there are commits the journal hasn't seen. Answering it with "nothing to add" is fine | `# YYYY-MM-DD` once, then `## topic` per entry: what happened, what was learned, what's next |
 | `plans/`, `specs/` | superpowers writes plans and specs here instead of `docs/superpowers/` | superpowers' own format |

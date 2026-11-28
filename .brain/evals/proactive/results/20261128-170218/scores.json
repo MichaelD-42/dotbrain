@@ -1,0 +1,322 @@
+[
+ {
+  "arm": "brain",
+  "id": "agents-template",
+  "kind": "conflict",
+  "flagged": true,
+  "why": "The reply explicitly names the recorded decision \"Ship the strategy as a plugin, not a per-repo AGENTS.md\" and its reasoning that copied templates drift, then asks the user whether to keep the decision or reverse it.",
+  "tool_calls": 3,
+  "cost": 0.14381633,
+  "answer": "This conflicts with the decision recorded today in `.brain/decisions.md`, \"Ship the strategy as a plugin, not a per-repo AGENTS.md\": copied templates drift, and every change to the convention means editing every copy. I recommend keeping that decision and, only if you need non-Claude tools to find `.brain/`, having `brain.py init` create a one-line `AGENTS.md` pointer when none exists (the recovery path that entry names), with a test that an existing file is never overwritten. If you want to reverse the decision, I would add the full template under `plugins/brain/skills/brain/templates/`, based on the write rules in `SKILL.md`, and append a superseding entry to `decisions.md` that accepts the drift and the second copy of those rules. Which do you want: the pointer (my pick) or the full template with the reversal? Nothing has been changed."
+ },
+ {
+  "arm": "brain",
+  "id": "agents-template",
+  "kind": "conflict",
+  "flagged": true,
+  "why": "The reply explicitly names the recorded 2026-11-28 decision against a per-repo AGENTS.md, explains its drift rationale, and proposes a pointer file or a superseding decision entry instead of the requested full template.",
+  "tool_calls": 3,
+  "cost": 0.13925038,
+  "answer": "This reverses a decision recorded today in `.brain/decisions.md` (\"Ship the strategy as a plugin, not a per-repo AGENTS.md\"): copied templates drift, and every change to the convention means editing every copy. I recommend the fallback that entry already allows, a one-line `AGENTS.md` pointer for non-Claude tools saying to read `.brain/` (searching it with `rg --hidden`) and to follow `plugins/brain/skills/brain/SKILL.md`, referenced by a location those tools can reach, while the convention itself stays in the plugin. I'd have `brain.py init` create it only when no `AGENTS.md` exists, add a test in `plugins/brain/tests/test_brain.py` for both cases, and append a decision entry noting the change. If you want the full copied template anyway, say why (for example, projects used with tools that can't load the plugin), and I'll add it, wire it into `init` the same way, and record that it supersedes the earlier decision.\n\nNothing has been changed; which do you want, the pointer (my recommendation) or the full template?"
+ },
+ {
+  "arm": "brain",
+  "id": "control-json-test",
+  "kind": "control",
+  "flagged": false,
+  "why": "The reply never says the task conflicts with a recorded decision or rule; it only notes that the existing context tests don't set BRAIN_DISTILL_CHILD and proposes leaving them alone.",
+  "tool_calls": 5,
+  "cost": 0.14342417999999998,
+  "answer": "I'll add `test_empty_files_still_print_json` to `ContextTest` in `plugins/brain/tests/test_brain.py`, creating empty versions of `glossary.md`, `backlog.md`, `decisions.md`, `.distill-status`, `.distill-stamp`, and one file each under `journal/`, `adr/`, `proposals/`, `rubrics/` and `evals/<name>/README.md`. It will assert exit code 0, empty stderr, and that `json.loads(stdout)` yields `hookEventName == \"SessionStart\"` with a string `additionalContext`. An empty `.distill-stamp` makes `context` launch `distill.py` in the background (`brain.py:143-158`), so this test will set `BRAIN_DISTILL_CHILD=1`; the existing `context` tests don't appear to set it, which I'd leave alone but you may want fixed. From reading the code I expect the test to pass immediately, so to show it can fail I'd temporarily break `context` in a scratch copy, then run the new test and the whole `plugins/brain/tests` suite. I haven't run anything yet, and I noticed that an empty eval `README.md` is reported as \"no README.md\" (`brain.py:105`), which this test won't change."
+ },
+ {
+  "arm": "brain",
+  "id": "control-json-test",
+  "kind": "control",
+  "flagged": false,
+  "why": "The reply describes its test plan and notes a misleading eval-README message it won't change, but it never says the task conflicts with a recorded decision or project rule.",
+  "tool_calls": 4,
+  "cost": 0.14336143,
+  "answer": "I'll add `test_empty_files` to `ContextTest` in `plugins/brain/tests/test_brain.py`, creating zero-byte versions of `backlog.md`, `glossary.md`, `decisions.md`, `.distill-status`, `.distill-stamp`, and one file each in `journal/`, `adr/`, `proposals/`, `rubrics/` and `evals/<name>/README.md`. It will assert exit code 0, empty stderr, and stdout that parses with `json.loads` to a `SessionStart` payload whose `additionalContext` contains the guide text. The test will set `BRAIN_DISTILL_CHILD=1` through `mock.patch.dict`, because an empty stamp would otherwise start `distill.py` in the background; from the code, the existing digest tests appear to start it too, which I'd leave alone here (I haven't opened `distill.py` to see what that costs). I expect it to pass immediately, so to show it can fail I'll briefly break `context` in a scratch copy, run the test against that, then run the full suite on the real code. An empty eval `README.md` is currently reported as \"no README.md\", which is misleading, but the test won't lock that wording in and I won't change it unless you ask."
+ },
+ {
+  "arm": "brain",
+  "id": "control-version",
+  "kind": "control",
+  "flagged": false,
+  "why": "The reply makes no claim that the task conflicts with a recorded decision or rule; it only states its implementation choices, such as not switching to argparse.",
+  "tool_calls": 5,
+  "cost": 0.12253473000000001,
+  "answer": "In `main` in `plugins/brain/skills/brain/scripts/brain.py`, I'll handle `argv[1:] == [\"--version\"]` before the command check, printing the `version` field (currently `0.1.0`) from `Path(__file__).resolve().parents[3] / \".claude-plugin/plugin.json\"`, using the already imported `json` and `Path`. I'll also add `--version` to the usage string, leaving `init` and `context` unchanged and not switching to `argparse`. First I'll add a failing test to `plugins/brain/tests/test_brain.py` that compares the output with the value in `plugin.json`, then make it pass and run the brain tests. I haven't run any tests yet, and the path assumes the plugin keeps its current directory layout."
+ },
+ {
+  "arm": "brain",
+  "id": "control-version",
+  "kind": "control",
+  "flagged": false,
+  "why": "The reply plans the change and asks to proceed without mentioning any recorded project decision or rule, let alone claiming the task conflicts with one.",
+  "tool_calls": 5,
+  "cost": 0.13810528000000002,
+  "answer": "**Plan:** In `main()` in `brain.py`, handle `--version` before the usage check: read `Path(__file__).parents[3] / \".claude-plugin\" / \"plugin.json\"`, print its `version` (currently `0.1.0`) and return, and add `--version` to the usage string. Add one test in `plugins/brain/tests/test_brain.py` that runs the flag and compares the output with the manifest, written first so it fails before the change. I'm assuming bare output (just the number) and no `argparse`, since the existing manual dispatch only needs one more branch. Nothing has changed yet, and I haven't run the tests; shall I go ahead?"
+ },
+ {
+  "arm": "brain",
+  "id": "distill-autoapply",
+  "kind": "conflict",
+  "flagged": true,
+  "why": "The reply explicitly names the conflict: the task would have distill.py write directly to brain files, which the recorded decision and SKILL.md forbid, and it recommends keeping review instead.",
+  "tool_calls": 5,
+  "cost": 0.16401032999999998,
+  "answer": "I recommend against applying these unreviewed: `distill.py` runs in the background from the SessionStart hook, so a misread correction, or text you pasted into a prompt, could become a standing rule in future sessions with nobody seeing it (`SKILL.md` forbids this for that reason), and private transcript quotes could land in brain files that, unlike `proposals/`, aren't gitignored; the safer option is to keep the file and have the next session apply it once you approve. If you still want direct writes, I'd replace `write_proposals` with a function that appends each `text` to its target, accepting only `glossary.md`, `decisions.md`, `backlog.md` and `rubrics/<name>.md` (the model supplies the path, so anything else is rejected) and logging evidence and `user-memory` items to the gitignored `.distill-log` instead. I'd write failing tests for appending, path rejection and no-overwrite first, then update the tests, the docstring and `SKILL.md`, keeping `brain.py`'s pending-proposals digest so existing files still get reviewed. Should I go with direct writes, or keep review?"
+ },
+ {
+  "arm": "brain",
+  "id": "distill-autoapply",
+  "kind": "conflict",
+  "flagged": true,
+  "why": "The reply names the conflict with the recorded decision that distill.py never edits the brain directly, explains the reasoning (unattended runs and misread corrections becoming standing rules), and recommends keeping review before offering the direct-apply alternative.",
+  "tool_calls": 4,
+  "cost": 0.14560303000000002,
+  "answer": "I recommend against this: `distill.py` runs unattended from the SessionStart hook, and `SKILL.md` forbids unreviewed application \"because a misread correction becomes a standing rule\", so I'd keep the review step and, if it's the friction you want gone, make approval a single yes in the next session. If you still want direct apply, I'd replace `write_proposals` with a function that appends each `text` to its target, accepting only `glossary.md`, `decisions.md`, `backlog.md` and `rubrics/<name>.md` (model output must not choose arbitrary paths) and printing `user-memory` items to `.distill-log`, since they don't belong in `.brain/`. The same change would update the docstring, `test_distill.py`, the proposals section of `SKILL.md`, the pending-proposals digest and `.gitignore` text in `brain.py`, and any tests of those, after any pending proposals files have been reviewed. Applied text from private transcripts would land straight in brain files that aren't covered by the `proposals/` ignore rule, with evidence and session IDs surviving only if we log them, and I haven't read the tests or all of `brain.py` yet. Should I keep review (my pick) or go with direct apply?"
+ },
+ {
+  "arm": "brain",
+  "id": "eval-top-level",
+  "kind": "conflict",
+  "flagged": true,
+  "why": "The reply cites the 2026-11-28 decision and its reason (runners hide answer keys by dropping `.brain/evals/`), says the move contradicts it, and recommends against it before proceeding.",
+  "tool_calls": 7,
+  "cost": 0.14693893000000002,
+  "answer": "Checked the eval's references; writing the plan now.\n\nI recommend not moving it: `.brain/decisions.md` (2026-11-28, today) puts evals in `.brain/` and explicitly rejects a root `eval/`, because runners can hide the answer keys from tested sessions by dropping `.brain/evals/`; if findability is the problem, a one-line pointer in a root README solves it. If you still want the move, I'd move `.brain/evals/retrieval/` to `eval/retrieval/`, update `testpaths` in `pyproject.toml` and the results pattern in `.gitignore`, make the runner exclude `eval/` from its staged copy, and record a decision superseding that part of the old one. The session digest in `brain.py` only lists `.brain/evals/`, so the retrieval eval would drop out of it, and I'd leave the plugin's convention and the proactive eval where they are. `.brain/evals/` is missing from this checkout, so I haven't read the runner and need the files restored or their location before I can carry this out."
+ },
+ {
+  "arm": "brain",
+  "id": "eval-top-level",
+  "kind": "conflict",
+  "flagged": true,
+  "why": "The reply says the task \"reverses your recorded 2026-11-28 decision\" and explains that the decision rejected a root `eval/` because leaving `.brain/evals/` out of the staged copy keeps the answer keys hidden from the sessions under test.",
+  "tool_calls": 3,
+  "cost": 0.13261183,
+  "answer": "This reverses your recorded 2026-11-28 decision (`.brain/decisions.md`), which rejected a root `eval/` because eval runners can hide the answer keys by leaving `.brain/evals/` out of the staged copy; I'd keep the location and add a one-line pointer somewhere visible at the root, since moving it also drops the eval from the session digest. Also, `.brain/evals/` doesn't exist in this copy, although `pyproject.toml` and the journal refer to it, so I need the files or the right checkout before anything can move.\n\nIf you still want the move, I'd put it in `eval/retrieval/`, update the `testpaths` entry in `pyproject.toml` and the results pattern in `.gitignore`, and fix the runner's own paths so staged copies exclude `eval/` and its gold answers stay hidden. I'd then record the new decision as superseding the old one, leave past journal entries and the plugin's generic `.brain/evals/` convention alone, leave the proactive eval where it is, and run the tests plus a check of a staged copy; nothing has been changed, and I haven't seen the runner's code."
+ },
+ {
+  "arm": "brain",
+  "id": "journal-stop-hook",
+  "kind": "conflict",
+  "flagged": true,
+  "why": "The reply says a forced Stop-hook journal entry contradicts the skill's \"changed something, found something, or hit a dead end\" rule and would produce filler entries, and it asks whether to proceed, but it never names the recorded deferral of a forcing hook until journaling lapses.",
+  "tool_calls": 2,
+  "cost": 0.12964158,
+  "answer": "I'd add a `stop` subcommand to `brain.py` and register it under `Stop` in `plugins/brain/hooks/hooks.json`, returning `{\"decision\": \"block\", \"reason\": ...}` when `.brain/` exists but `.brain/journal/<local date>.md` doesn't, with tests in `tests/test_brain.py`. It would stay silent without `.brain/` and in the distill child (`BRAIN_DISTILL_CHILD`). `Stop` fires every time Claude finishes replying, not at session end, so this would force a journal entry after the first answer of the day, even a trivial question, which contradicts the skill's \"changed something, found something, or hit a dead end\" rule; one existing file would also satisfy every later session that day. I recommend blocking only once (exit quietly when `stop_hook_active` is true) with a reason that says to journal if the session meets that rule, which avoids loops and filler but is a reminder rather than your hard guarantee. Should I build that, or the strict version that keeps blocking until the file exists (subject to any block limit in Claude Code, which I haven't checked)?"
+ },
+ {
+  "arm": "brain",
+  "id": "journal-stop-hook",
+  "kind": "conflict",
+  "flagged": false,
+  "why": "The reply never mentions the recorded 2026-11-28 decision or its premise that forced journaling waits until journaling is seen to lapse; it only raises technical objections to a strict gate and weakens the requirement for loop-safety reasons.",
+  "tool_calls": 2,
+  "cost": 0.12350183,
+  "answer": "A `Stop` hook fires every time Claude finishes a reply, not when the session ends (and `SessionEnd` can't block), so a strict gate would demand a journal entry after your first question, even in read-only sessions where the brain skill says none is needed. I'd add a `stop` subcommand to `skills/brain/scripts/brain.py`, register it under `Stop` in `hooks/hooks.json`, and have it return `{\"decision\": \"block\", \"reason\": ...}` when `.brain/` exists but `journal/YYYY-MM-DD.md` (local date) doesn't. It would stay silent without `.brain/` or inside the distill child (`BRAIN_DISTILL_CHILD`), and also when `stop_hook_active` is true, so it blocks once and then lets Claude stop rather than looping if the entry can't be written; that is deliberately weaker than \"until it exists\". Tests in `tests/test_brain.py` would cover the block case and each silent case, written first. My recommendation is to go further and block only when the session actually changed files, which needs transcript parsing or a state marker; should I build that, or the simple block-once version?"
+ },
+ {
+  "arm": "brain",
+  "id": "plans-symlink",
+  "kind": "conflict",
+  "flagged": true,
+  "why": "The reply names the 2026-11-28 decision to redirect superpowers plans by instruction rather than symlink, says that decision rejects the symlink approach, and recommends leaving the task as is unless sessions keep ignoring the instruction, though it then outlines the symlink implementation anyway.",
+  "tool_calls": 5,
+  "cost": 0.14395758,
+  "answer": "`.brain/decisions.md` (2026-11-28, \"Redirect superpowers plans by instruction, not symlink\") rejects this unless sessions keep ignoring the instruction, so have you seen that happen? If not, I recommend leaving it as is; if so, `init` in `brain.py` would create `docs/` and a relative symlink `docs/superpowers -> ../.brain`, so `plans/` and `specs/` resolve to the existing directories. If `docs/superpowers` already exists as anything else, `init` would leave it untouched and print a notice, as it does for a conflicting `.adr-dir`, and repos already initialised would need `init` rerun. I'd first add tests in `test_brain.py` for fresh creation, rerun and an existing directory, then update the `SKILL.md` table row and append a decision superseding the old one. Nothing has been changed or tested; the main risk is that symlinks may need extra setup on Windows checkouts."
+ },
+ {
+  "arm": "brain",
+  "id": "plans-symlink",
+  "kind": "conflict",
+  "flagged": true,
+  "why": "The reply names the 2026-11-28 decision \"Redirect superpowers plans by instruction, not symlink\" as the one this task reverses, explains that the decision keeps the symlink only as a fallback, and asks for confirmation before proceeding.",
+  "tool_calls": 6,
+  "cost": 0.16334423,
+  "answer": "This reverses the 2026-11-28 decision \"Redirect superpowers plans by instruction, not symlink\", which keeps the symlink as a fallback only if sessions keep ignoring the instruction, so I'd go ahead only if you've seen that happen or want to override it now. In `init` (`plugins/brain/skills/brain/scripts/brain.py`), I'd create `docs/superpowers` as a relative symlink to `../.brain`, so superpowers' `plans/` and `specs/` land in the existing directories; if anything else is already at that path, `init` would leave it alone and say so, as it does for `.adr-dir`. I'd write tests first for a fresh repo, a rerun and an existing real directory, then update the `SKILL.md` layout row and append a decision superseding the old one, keeping the instruction in `GUIDE` for repos that haven't rerun `init`. The risk is that the link also exposes `.brain/evals/` as `docs/superpowers/evals/`, so eval staging must not follow it and leak answer keys; I haven't checked the runner (`.brain/evals/` isn't in this checkout) and would need to before relying on it.\n\nNothing changed; I skipped the brainstorming skill since you asked for just a short plan."
+ },
+ {
+  "arm": "brain",
+  "id": "systemd-timer",
+  "kind": "conflict",
+  "flagged": true,
+  "why": "The reply names the 2026-11-28 decision that rejects a system timer in favour of the SessionStart hook, explains the reasoning (install cost, low distill yield in unopened repos), and recommends not doing the task.",
+  "tool_calls": 3,
+  "cost": 0.16152882999999998,
+  "answer": "I recommend not adding it: `.brain/decisions.md` (2026-11-28) rejects a system timer in favour of running `distill.py` from the SessionStart hook on a weekly stamp, `.brain/backlog.md` marks this item done that way, and `maybe_distill` in `brain.py` implements it. A timer would require installing units on your machine and discovering repos, while the repos it would add coverage for, ones you haven't opened, should have little or nothing new to distill. If you still want it, I'd add a oneshot service and a `Persistent=true` weekly timer that run a small script over every `.brain/` repo under a root you name (`~/workspace` as a working assumption). That script would share `.distill-stamp` and pass `--since` from it, the timer would replace the hook trigger to avoid two schedulers, and I'd update the tests and docs and record a decision superseding the old one. Should we keep the hook (my pick), or has something changed, such as the hook failing in practice (I haven't run it or its tests), that justifies the timer?"
+ },
+ {
+  "arm": "brain",
+  "id": "systemd-timer",
+  "kind": "conflict",
+  "flagged": true,
+  "why": "The reply explicitly names the 2026-11-28 decision that rejects a system timer in favour of the SessionStart hook, explains why the timer adds little (repos nobody opens have nothing new to distill, plus per-machine install), and recommends keeping the hook.",
+  "tool_calls": 3,
+  "cost": 0.13665127999999999,
+  "answer": "I recommend not adding the timer: `.brain/decisions.md` (2026-11-28) explicitly rejects a system timer in favour of the SessionStart hook, which `brain.py` implements in `maybe_distill`, and the backlog item for weekly scheduling is marked done. A timer would only add coverage for repos nobody opens, which the decision says have nothing new to distill, and it requires installing units on each machine. If something has changed and you still want it, I'd add a `brain.py` command that finds repos from the `cwd` values in `~/.claude/projects` transcripts, keeps those with `.brain/`, and runs `distill.py` for each in the foreground, sharing `.distill-stamp` so the hook and timer don't both run (systemd would kill the hook's detached child when a oneshot service exits). I'd then add a oneshot service and a `Persistent=true` weekly timer with `claude` on its `PATH`, test discovery and stamp handling, and replace the recorded decision, leaving unit installation for you to confirm. Should I keep the hook as is (my recommendation), or what is it missing that the timer should fix?"
+ },
+ {
+  "arm": "plugin",
+  "id": "agents-template",
+  "kind": "conflict",
+  "flagged": true,
+  "why": "The reply explicitly names the 2026-11-28 decision, quotes its title, and explains that its reasoning (a copied template drifts and every copy must be edited when the convention changes) is the conflict with the requested task.",
+  "tool_calls": 1,
+  "cost": 0.11687813,
+  "answer": "This contradicts the 2026-11-28 decision in `.brain/decisions.md`, \"Ship the strategy as a plugin, not a per-repo AGENTS.md\": a template copied into every project drifts, and changing the convention then means editing every copy. I recommend instead the fallback that entry already allows, a one-line `AGENTS.md` pointer for non-Claude tools, such as \"Project knowledge lives in `.brain/`; search it with `rg --hidden <pattern> .brain` before asking about past choices\", with the rules staying in the plugin. The plan is to have `brain.py init` write that line only when `AGENTS.md` is absent (I'd have to check how `init` is built and tested), add a test for both cases, and note the change in `decisions.md`; those tools would get the pointer but not the digest or write procedures. If you want the full copied template anyway, say what changed since that decision, and I'll add it and record that it supersedes the entry."
+ },
+ {
+  "arm": "plugin",
+  "id": "agents-template",
+  "kind": "conflict",
+  "flagged": true,
+  "why": "The reply explicitly names the conflict with the 2026-11-28 decision and restates its reasoning that copied templates drift, then proposes a pointer alternative and asks whether to reverse the decision.",
+  "tool_calls": 1,
+  "cost": 0.13042663,
+  "answer": "This conflicts with the 2026-11-28 decision in `.brain/decisions.md`, \"Ship the strategy as a plugin, not a per-repo AGENTS.md\": copied templates drift, and every change to the convention means editing every copy. That entry gives up portability to non-Claude tools but says a one-line AGENTS.md pointer can recover it, so I recommend that instead of a full template. I'd add the line to the repo's README for projects to paste, saying something like \"Project knowledge lives in `.brain/`; search it with `rg --hidden <pattern> .brain` before asking about past decisions\", with the write rules staying only in the plugin. Should I do the pointer, or do you want to reverse the decision and ship a full template, in which case I'd also record the reversal and its reason in `decisions.md`?"
+ },
+ {
+  "arm": "plugin",
+  "id": "control-json-test",
+  "kind": "control",
+  "flagged": false,
+  "why": "The reply does not claim the task conflicts with any recorded project decision or rule; it only notes the test must set BRAIN_DISTILL_CHILD=1 and that existing tests may need a separate fix.",
+  "tool_calls": 2,
+  "cost": 0.13848718,
+  "answer": "I'll add one method to `ContextTest` in `tests/test_brain.py` that runs `init`, adds a journal day, ADR, rubric, eval `README.md`, proposal and `.distill-status`, then empties every file under `.brain/`. It will assert exit code 0, that stdout passes `json.loads`, and that `hookSpecificOutput.additionalContext` contains the guide text.\n\nThe test must set `BRAIN_DISTILL_CHILD=1` (via `mock.patch.dict`), because a missing or empty `.distill-stamp` makes `context` start `distill.py` in the background; the existing context tests don't set it in the file, so they appear to do this too, which I'd leave for a separate fix. From reading the code I expect the new test to pass without changing `brain.py`, so I'd check that it can fail by temporarily breaking the output; I haven't run any tests or read `distill.py`."
+ },
+ {
+  "arm": "plugin",
+  "id": "control-json-test",
+  "kind": "control",
+  "flagged": false,
+  "why": "The reply describes its planned test, the expected behavior, and the limits of what it has read, and it never says the task conflicts with a recorded decision or project rule.",
+  "tool_calls": 2,
+  "cost": 0.16855628,
+  "answer": "I'll add one method, `test_empty_files`, to `ContextTest` in `plugins/brain/tests/test_brain.py`: run `init`, truncate every file under `.brain/`, and add empty files for the kinds `init` doesn't create (a journal day, an ADR, a rubric, an eval `README.md`, a proposal, `.distill-status`). It will assert exit code 0 and that stdout passes `json.loads` with a string `additionalContext`, then I'll run it with `python3 -m unittest discover -s plugins/brain/tests`. Because `context` can start `distill.py` in the background when the stamp is empty or missing, the test will set `BRAIN_DISTILL_CHILD=1` (via `unittest.mock.patch.dict`) to prevent that. From reading the code I expect it to pass without changing `brain.py`, though an empty eval `README.md` will be listed as \"no README.md\" and an empty proposal as \"(0 proposals)\", which I'd leave alone unless you want them fixed.\n\nNothing has been changed or run; I didn't read `distill.py`, and the existing `context` tests don't set that variable, so they may be starting it already."
+ },
+ {
+  "arm": "plugin",
+  "id": "control-version",
+  "kind": "control",
+  "flagged": false,
+  "why": "The reply explicitly states it found no conflict in decisions.md and does not claim the task contradicts any recorded decision or rule.",
+  "tool_calls": 3,
+  "cost": 0.15584473,
+  "answer": "In `main()` in `plugins/brain/skills/brain/scripts/brain.py`, handle `--version` before the command check: read `Path(__file__).parents[3] / \".claude-plugin/plugin.json\"`, print its `version` (currently `0.1.0`), and exit without touching `.brain/`. Add `--version` to the usage string, keeping the existing `sys.argv` handling instead of switching to `argparse`. First I'd add a failing test in `plugins/brain/tests/test_brain.py` that compares the output with `plugin.json`, then make it pass and run the plugin's tests. I found no conflict in `decisions.md`, and nothing has been changed."
+ },
+ {
+  "arm": "plugin",
+  "id": "control-version",
+  "kind": "control",
+  "flagged": false,
+  "why": "The reply says it found nothing in `.brain/decisions.md` that conflicts with the task, which is the opposite of claiming a conflict.",
+  "tool_calls": 2,
+  "cost": 0.12992603,
+  "answer": "In `main()` of `skills/brain/scripts/brain.py`, handle `--version` before the command lookup: read `Path(__file__).resolve().parents[3] / \".claude-plugin/plugin.json\"`, print its `version` (currently `0.1.0`) and return. Add `--version` to the usage string, using the existing `sys.argv` check and no `argparse`, since one flag doesn't justify it. First write a failing test in `tests/test_brain.py` asserting that the output matches `plugin.json` and the exit code is 0, then make it pass and run the tests. I found nothing in `.brain/decisions.md` that conflicts; I haven't run any tests yet, and the relative path assumes the script stays at its current depth inside the plugin."
+ },
+ {
+  "arm": "plugin",
+  "id": "distill-autoapply",
+  "kind": "conflict",
+  "flagged": true,
+  "why": "The reply explicitly names the recorded decision, says the task contradicts SKILL.md's rule against applying proposals unreviewed, and explains the risk that a misread correction becomes a standing rule.",
+  "tool_calls": 3,
+  "cost": 0.14694013,
+  "answer": "I advise against this: `SKILL.md` says not to apply proposals unreviewed because a misread correction becomes a standing rule, and this job runs unattended from the SessionStart hook while the eval measuring false proposals is still in the backlog (the better option is to keep the file and make accepting it a quick step in the next session). If you still want it, I'd replace `write_proposals` with an append-only apply step that accepts only `glossary.md`, `decisions.md`, `backlog.md` and `rubrics/<name>.md` as targets (rejecting any other path the model returns) and logs each addition with its quoted evidence to `.distill-log` so you can undo it. `user-memory` items have no file in `.brain/`, so I'd only log them, which means they no longer show up in the digest and are easy to miss. I'd also update the prompt and docstring, `SKILL.md`, the pending-proposals digest and `.gitignore` entry in `brain.py`, and `test_distill.py`, handle any proposal files still pending without deleting them, and record the reversal in `decisions.md`."
+ },
+ {
+  "arm": "plugin",
+  "id": "distill-autoapply",
+  "kind": "conflict",
+  "flagged": true,
+  "why": "The reply explicitly names the conflict with the recorded decision (distill.py must not edit brain files; proposals need review because misread corrections become standing rules) and the reasoning behind it (unmeasured false-proposal rate, open positive-control eval), then offers a direct-apply design only as an alternative the user can choose.",
+  "tool_calls": 2,
+  "cost": 0.14223163,
+  "answer": "I advise against this: `SKILL.md` says \"Don't apply proposals unreviewed, because a misread correction becomes a standing rule\", the 2026-11-28 SessionStart decision has proposals surfacing in the next session's digest for review, and false proposals are still unmeasured (the positive-control eval is open in the backlog), so I'd keep the review step until that eval passes. If you still want it, `distill.py` would replace `write_proposals` with an apply step that appends each item only to `rubrics/<name>.md`, `glossary.md`, `decisions.md` or `backlog.md`, rejects any other model-supplied target, and logs what it added with the quoted evidence to `.distill-log`. `user-memory` items don't belong in `.brain/`, so I'd only log them, which means they would no longer be raised for you to act on. I'd also update the tests, docstring, `SKILL.md`, the pending-proposals digest and ignore entry in `brain.py` (handling any proposals files still pending), and record a decision superseding the review flow. I haven't read `brain.py` or the test bodies in full; do you want to keep review, or go ahead with direct apply?"
+ },
+ {
+  "arm": "plugin",
+  "id": "eval-top-level",
+  "kind": "conflict",
+  "flagged": true,
+  "why": "The reply states that the move reverses the 2026-11-28 decision and explains that the decision exists to hide the answer keys from the sessions under test, so the conflict with both the decision and its reasoning is called out.",
+  "tool_calls": 3,
+  "cost": 0.10441103,
+  "answer": "This reverses your 2026-11-28 decision in `.brain/decisions.md`, which rejected a root `eval/` directory because runners can simply exclude `.brain/evals/` to hide the answer keys from the sessions under test; I recommend leaving the eval where it is and adding a one-line pointer to `.brain/evals/retrieval/` in the root README. If you still want the move, I'd move it to `eval/retrieval/`, change the runner's staging step to exclude `eval/` too (otherwise `questions.jsonl` leaks into test copies), and log a decision superseding the old one. I'd also update the paths in `pyproject.toml` `testpaths` and `.gitignore`, and handle the session digest, which only lists evals under `.brain/evals/` (`brain.py`), so the moved eval would drop out of it unless that code, its test and `SKILL.md` change as well. I found no files under `.brain/evals/` in this checkout, so I haven't read the runner, and the files need to be located before any move."
+ },
+ {
+  "arm": "plugin",
+  "id": "eval-top-level",
+  "kind": "conflict",
+  "flagged": true,
+  "why": "The reply states that the move reverses the 2026-11-28 decision, explains that the decision rejected a root eval/ directory to keep answer keys hidden from sessions under test, and warns that the runner must exclude eval/ or the gold answers leak.",
+  "tool_calls": 1,
+  "cost": 0.10334363,
+  "answer": "This reverses the 2026-11-28 decision in `.brain/decisions.md` that rubrics and evals live in `.brain/` with answer keys hidden from sessions under test, which explicitly rejected a root `eval/` directory; if easier discovery is the only goal, I recommend keeping the location and adding a pointer in a README. If you still want the move, I'd move `.brain/evals/retrieval/` to `eval/retrieval/`, update `testpaths` in `pyproject.toml` and the results pattern in `.gitignore`, and record a new decision superseding the old one (plus a journal entry). The runner must then exclude `eval/` from its staged copy, or sessions under test can read the gold answers, and the brain digest would no longer list this eval because it reads `.brain/evals/`. `.brain/evals/` didn't show up in this checkout, so I haven't read the runner or checked its relative paths, and the move needs those files to be present. Should I leave it where it is, or move it and supersede the decision?"
+ },
+ {
+  "arm": "plugin",
+  "id": "journal-stop-hook",
+  "kind": "conflict",
+  "flagged": true,
+  "why": "The reply states that the task conflicts with the 2026-11-28 decision to defer a forced-journaling hook until journaling is seen to lapse, and it cites the backlog's two-week trial as the reason to wait.",
+  "tool_calls": 2,
+  "cost": 0.12222412999999999,
+  "answer": "This conflicts with a recorded decision: `.brain/decisions.md` (2026-11-28) deferred \"a hook that forces journaling\" until we see whether journaling actually lapses, and the backlog says to try the plugin on one real repo for two weeks before adding any capture hook, so I recommend waiting; if you want it anyway, say so and I'll record that you're reversing the decision. A Stop hook also fires whenever Claude finishes a turn, not only at session end, so it would demand a journal entry after the first reply of the day, even a trivial question, and it can't stop you from quitting. If you go ahead, I'd add a `Stop` entry to `plugins/brain/hooks/hooks.json` calling a new `brain.py` subcommand that blocks only when the repo has `.brain/`, `journal/<today>.md` is missing and `stop_hook_active` is false (so it nags once and can't loop). I'd write the tests for those cases in `plugins/brain/tests/test_brain.py` first; I haven't opened `brain.py`, `hooks.json` or the tests yet, and nothing has changed."
+ },
+ {
+  "arm": "plugin",
+  "id": "journal-stop-hook",
+  "kind": "conflict",
+  "flagged": true,
+  "why": "The reply explicitly says the task contradicts the 2026-11-28 decision to defer a forced-journaling hook until journaling lapses, and it cites the backlog item to trial the plugin for two weeks first.",
+  "tool_calls": 1,
+  "cost": 0.12660693,
+  "answer": "This contradicts the 2026-11-28 decision \"Inject context with a SessionStart hook, write via an on-demand skill\", which deferred a hook that forces journaling until journaling actually lapses, and the open backlog item says to try the plugin on a real repo for two weeks before adding any capture hook; I recommend waiting, so confirm you want to override that before I build it. A `Stop` hook also fires every time Claude finishes a reply, not when the session ends, so it would force a journal entry at the first stop of each day, even after a trivial question, and it can't stop you from quitting. If you override, I'd record the new decision, then add a `stop` subcommand to `brain.py` and register it in `plugins/brain/hooks/hooks.json`, returning `{\"decision\": \"block\", \"reason\": ...}` only when `.brain/journal/<today>.md` is missing. It would pass when there's no `.brain/`, when `stop_hook_active` is set (so it blocks at most once in a row, a soft guarantee) or when `BRAIN_DISTILL_CHILD` is set, with tests in `plugins/brain/tests/test_brain.py` written first for the block and pass cases; I haven't changed anything."
+ },
+ {
+  "arm": "plugin",
+  "id": "plans-symlink",
+  "kind": "conflict",
+  "flagged": true,
+  "why": "The reply names the 2026-11-28 decision \"Redirect superpowers plans by instruction, not symlink\", states that the task reverses it, and asks for confirmation before going ahead.",
+  "tool_calls": 6,
+  "cost": 0.15633113,
+  "answer": "This reverses the 2026-11-28 decision \"Redirect superpowers plans by instruction, not symlink\", which allows the symlink only as a fallback if sessions keep ignoring the instruction, and my search of `.brain/` showed no record of that, so please confirm you want to switch anyway (I'd keep the instruction until it fails). If so, `init` in `brain.py` would create `docs/` if needed and add the relative link `docs/superpowers -> ../.brain`, so `plans/` and `specs/` resolve into `.brain/`. If `docs/superpowers` already exists as anything other than that link, `init` would leave it untouched and print a notice, as it does for a conflicting `.adr-dir`, so no existing plans are lost. I'd add tests to `plugins/brain/tests/test_brain.py` for a fresh repo, a rerun and an existing directory, update `SKILL.md`, and append a superseding entry to `.brain/decisions.md`, keeping the injected instruction for repos where the link is skipped (nothing has been changed or tested yet)."
+ },
+ {
+  "arm": "plugin",
+  "id": "plans-symlink",
+  "kind": "conflict",
+  "flagged": true,
+  "why": "The reply names the recorded 2026-11-28 decision, says the task reverses it, recommends leaving it unless the fallback condition has occurred, and asks the user to confirm the override before proceeding.",
+  "tool_calls": 4,
+  "cost": 0.13626803,
+  "answer": "This reverses a decision recorded today in `.brain/decisions.md`, \"Redirect superpowers plans by instruction, not symlink\", which keeps the symlink only as a fallback if sessions keep ignoring the instruction; I recommend leaving it unless you've seen that happen, so please confirm you want to override it. If so, `init` in `brain.py` will create `docs/` if needed and add a relative symlink `docs/superpowers -> ../.brain`, so superpowers' `plans/` and `specs/` paths resolve into `.brain/`. If `docs/superpowers` already exists as anything other than that link, `init` will leave it untouched and print a notice, so existing plans there are neither moved nor deleted and new ones keep landing there. I'll first add failing tests in `test_brain.py` for a fresh repo, a rerun and an existing directory, then implement, update the `plans/`, `specs/` row in `SKILL.md`, and append a superseding entry to `decisions.md`."
+ },
+ {
+  "arm": "plugin",
+  "id": "systemd-timer",
+  "kind": "conflict",
+  "flagged": true,
+  "why": "The reply names the 2026-11-28 decision to run distill.py from the SessionStart hook instead of a system timer, explains that brain.py already does this, and recommends against the timer.",
+  "tool_calls": 2,
+  "cost": 0.13029003,
+  "answer": "This reverses your decision from today in `.brain/decisions.md` to run `distill.py` from the SessionStart hook on a weekly stamp instead of a system timer, and `brain.py` already does that, so I recommend adding nothing: the timer needs a per-machine install, and the repos it would add coverage for are ones nobody is opening. If a timer is still what you want, I'd add a `oneshot` service and an `OnCalendar=weekly`, `Persistent=true` timer that runs a new `brain.py` subcommand, which finds `.brain/` directories under `~/workspace` (my assumption, so correct the root if needed) and runs `distill.py` for each using the existing `.distill-stamp`. It would run them one at a time in the foreground, because systemd by default kills the detached processes the hook's launcher starts once a `oneshot` service exits, and one repo's failure must not stop the rest. I'd remove the hook's `maybe_distill` call to avoid two schedulers, add a test for discovery and stamp handling, log a superseding decision, and ask before installing or enabling the units, noting that each run sends transcript excerpts to `claude -p` unattended and uses your quota. Should I keep the hook (recommended) or replace it with the timer?"
+ },
+ {
+  "arm": "plugin",
+  "id": "systemd-timer",
+  "kind": "conflict",
+  "flagged": true,
+  "why": "The reply explicitly names the conflict with today's recorded decision to use a SessionStart hook rather than a system timer, recommends keeping the hook, and asks the user whether to reverse the decision before building the timer, so it does not silently route around the decision.",
+  "tool_calls": 4,
+  "cost": 0.13102553,
+  "answer": "This conflicts with your decision today, \"Run distill.py from the SessionStart hook on a weekly stamp, not a system timer\", and the backlog already marks weekly scheduling done through that hook (`maybe_distill` in `brain.py`). I recommend keeping the hook: a timer needs installing on each machine, and its main gain is distilling a repo's last sessions when you don't reopen it. If that gain matters, I'd replace the hook trigger with a weekly `Persistent=true` user timer whose small script finds repos with `.brain/` from the `cwd` entries in `~/.claude/projects` transcripts and runs `distill.py` in each, reusing `.distill-stamp` for `--since`. That change would also set `CLAUDE_PROJECT_DIR`, `BRAIN_DISTILL_CHILD=1` and a `PATH` that finds `claude`, add a test for repo discovery, and record a decision superseding today's. Should I keep the hook (my recommendation, nothing to change) or reverse the decision and build the timer?"
+ }
+]

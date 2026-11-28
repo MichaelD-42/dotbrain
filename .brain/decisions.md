@@ -22,3 +22,9 @@ Rubrics and evals are the project's quality bar, accumulated from feedback, so t
 
 ## 2026-11-28: Run distill.py from the SessionStart hook on a weekly stamp, not a system timer
 The hook checks `.brain/.distill-stamp`. If it's missing or older than 7 days, the hook updates it and starts distill in the background for everything since the previous stamp. Only repos in active use get distilled, nothing has to be installed on the machine, and a repo picked up after weeks loses no prompts. Proposals land in the next session's digest. Lost: distilling repos nobody opens, which have nothing new to distill anyway.
+
+## 2026-11-28: Ship brain and recording-decisions together in the dotbrain marketplace
+One private repo, `MichaelD-42/dotbrain`, with `plugins/brain` and `plugins/recording-decisions`, following the scriptorium layout. Both repos were subtree-merged, so their histories came along. They stay two plugins: ADRs are useful without the brain, and `.adr-dir` already connects them. This refines the earlier "keep recording-decisions separate" entry; they are separate plugins, no longer separate repos. Lost: installing either one without the other's repo.
+
+## 2026-11-28: A missing hook script exits 1, never 0 or 2
+`recording-decisions`' hooks used to exit 0 when their script was missing, which is how a broken install went unnoticed. Exit 2 would block every Edit and Write in every repo. Exit 1 shows the error and lets the edit through.

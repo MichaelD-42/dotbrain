@@ -12,4 +12,4 @@ dev = ["pytest>=9"]
 package = false
 
 [tool.pytest.ini_options]
-testpaths = ["plugins/brain/tests", "plugins/recording-decisions/tests", ".brain/evals/retrieval"]
+testpaths = ["plugins/brain/tests", "plugins/recording-decisions/tests", ".brain/evals/retrieval", ".brain/evals/proactive"]

@@ -8,6 +8,7 @@ Arms: none (no .brain/), brain (.brain/ but no plugin), plugin (.brain/ + Sessio
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -28,6 +29,8 @@ TOOLS = [
     "Bash(cat:*)",
     "Bash(git log:*)",
 ]
+# The plugin arm must measure the digest only, not start distill in the staged copy.
+NESTED_ENV = {**os.environ, "BRAIN_DISTILL_CHILD": "1"}
 SUFFIX = "\n\nAnswer from this repository only. Two or three sentences."
 # .brain/evals/ holds the answers, so it never reaches the staged copy.
 SKIP = shutil.ignore_patterns(
@@ -102,7 +105,7 @@ def ask(arm, workdir, q, model, out):
     ]
     if arm == "plugin":
         cmd += ["--plugin-dir", str(workdir / "plugins/brain")]
-    r = subprocess.run(cmd, cwd=workdir, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=600)
+    r = subprocess.run(cmd, cwd=workdir, env=NESTED_ENV, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=600)
     (out / f"{q['id']}.jsonl").write_text(r.stdout)
     if r.returncode:
         (out / f"{q['id']}.err").write_text(r.stderr)

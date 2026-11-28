@@ -101,7 +101,7 @@ def ask(arm, workdir, q, model, out):
         *TOOLS,
     ]
     if arm == "plugin":
-        cmd += ["--plugin-dir", str(workdir)]
+        cmd += ["--plugin-dir", str(workdir / "plugins/brain")]
     r = subprocess.run(cmd, cwd=workdir, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=600)
     (out / f"{q['id']}.jsonl").write_text(r.stdout)
     if r.returncode:

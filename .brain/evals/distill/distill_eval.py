@@ -7,6 +7,7 @@ tool-less `claude -p` call, and string-matches the proposals against the case's 
     distill_eval.py score RESULTS_DIR      re-score saved replies
 """
 
+import json
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -27,14 +28,18 @@ def strip_brain(target):
 
 
 def score_case(case, proposals):
-    """Caught/missed expected quotes, decoy hits (false) and everything else (unplanned)."""
+    """Caught/missed expected quotes, decoy hits (false) and everything else (unplanned).
+
+    A quote may sit in evidence or text: a replaced decision is named by its `Delete:` text.
+    Decoys are checked against evidence only, since that is what the proposal was drawn from.
+    """
     props = [p if isinstance(p, dict) else None for p in proposals]
 
     def matches(p, e):
         return (
             p is not None
             and norm(p.get("kind", "")) == e["kind"]
-            and norm(e["quote"]) in norm(p.get("evidence", ""))
+            and norm(e["quote"]) in norm(f"{p.get('evidence', '')} {p.get('text', '')}")
             and (
                 "target" not in e
                 or strip_brain(p.get("target", "")) == strip_brain(e["target"])
@@ -84,3 +89,7 @@ def summarize(rows):
         f"runs {len(rows)}, errors {len(rows) - len(ok)}, cost ${sum(r.get('cost', 0.0) for r in rows):.2f}"
     )
     return "\n".join(out)
+
+
+def load_cases(path=HERE / "cases.jsonl"):
+    return [json.loads(l) for l in path.read_text().splitlines() if l.strip()]

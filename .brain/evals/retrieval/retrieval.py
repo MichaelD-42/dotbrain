@@ -94,20 +94,40 @@ def judge(q, reply):
 
 def parse(stream):
     """Final answer, tool inputs, tool results and usage from a stream-json transcript."""
-    answer, tools, seen, turns, cost = "", [], [], 0, 0.0
+    answer, tools, seen, turns, cost, done, plugins = "", [], [], 0, 0.0, False, []
     for line in stream.splitlines():
         try:
             ev = json.loads(line)
         except json.JSONDecodeError:
             continue
         content = ev.get("message", {}).get("content", [])
-        if ev.get("type") == "assistant":
+        if ev.get("subtype") == "init":
+            plugins = [p.get("name") for p in ev.get("plugins") or []]
+        elif ev.get("type") == "assistant":
             tools += [json.dumps(c.get("input")) for c in content if c.get("type") == "tool_use"]
         elif ev.get("type") == "user" and isinstance(content, list):
             seen += [json.dumps(c.get("content")) for c in content if isinstance(c, dict) and c.get("type") == "tool_result"]
         elif ev.get("type") == "result":
-            answer, turns, cost = ev.get("result") or "", ev.get("num_turns", 0), ev.get("total_cost_usd", 0.0)
-    return {"answer": answer, "tools": tools, "seen": seen, "turns": turns, "cost": cost}
+            answer, turns, cost, done = ev.get("result") or "", ev.get("num_turns", 0), ev.get("total_cost_usd", 0.0), True
+    return {"answer": answer, "tools": tools, "seen": seen, "turns": turns, "cost": cost, "done": done, "plugins": plugins}
+
+
+def run_error(arm, run):
+    """Why a transcript can't be scored, or "". Such a run is left out of the totals."""
+    if not run.get("done"):
+        return "no result event: the call failed or timed out (see its .err)"
+    # A user-scope install would hand the digest to every arm and erase the comparison.
+    if ("brain" in run.get("plugins", [])) != (arm == "plugin"):
+        return f"brain plugin {'missing from' if arm == 'plugin' else 'loaded in'} the {arm} arm"
+    return ""
+
+
+def run_claude(cmd, cwd):
+    """subprocess.run for a nested session; a timeout becomes a failed call instead of aborting the run."""
+    try:
+        return subprocess.run(cmd, cwd=cwd, env=NESTED_ENV, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=600)
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="timed out after 600s")
 
 
 def score(q, run):
@@ -148,13 +168,14 @@ def ask(arm, workdir, q, model, out):
     ]
     if arm == "plugin":
         cmd += ["--plugin-dir", str(workdir / "plugins/brain")]
-    r = subprocess.run(cmd, cwd=workdir, env=NESTED_ENV, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=600)
+    r = run_claude(cmd, workdir)
     (out / f"{q['id']}.jsonl").write_text(r.stdout)
     if r.returncode:
         (out / f"{q['id']}.err").write_text(r.stderr)
 
 
-def summarize(rows):
+def summarize(all_rows):
+    rows = [r for r in all_rows if not r.get("error")]
     lines = [
         f"{'arm':7} {'source':6} {'n':>3} {'correct':>8} {'gold':>5} {'tools':>6} {'cost$':>6}"
     ]
@@ -168,6 +189,7 @@ def summarize(rows):
                     f" {sum(r['gold_touched'] for r in rs):3}/{n:<2}"
                     f" {sum(r['tool_calls'] for r in rs) / n:6.1f} {sum(r['cost'] for r in rs):6.2f}"
                 )
+    lines.append(f"errors {len(all_rows) - len(rows)}")
     return "\n".join(lines)
 
 
@@ -179,8 +201,10 @@ def score_dir(results):
     def one(item):
         arm, f = item
         q, run = qs[f.stem], parse(f.read_text())
+        if err := run_error(arm, run):
+            return {"arm": arm, **score(q, run), "correct": False, "why": "", "error": err, "answer": run["answer"]}
         v = judge(q, run["answer"])
-        row = {"arm": arm, **score(q, run), "correct": bool(v["correct"]), "why": v.get("why", "")}
+        row = {"arm": arm, **score(q, run), "correct": bool(v["correct"]), "why": v.get("why", ""), "error": ""}
         row["cost"] += v["judge_cost"]
         return {**row, "answer": run["answer"]}
 
@@ -189,7 +213,9 @@ def score_dir(results):
     (results / "scores.json").write_text(json.dumps(rows, indent=1))
     print(summarize(rows))
     for r in rows:
-        if not r["correct"]:
+        if r["error"]:
+            print(f"\nERROR {r['arm']}/{r['id']}: {r['error']}")
+        elif not r["correct"]:
             print(f"\nMISS {r['arm']}/{r['id']}: {r['why']}")
 
 

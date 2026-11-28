@@ -1,6 +1,7 @@
 import contextlib
 import io
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -120,6 +121,52 @@ class ParseTest(unittest.TestCase):
         s = retrieval.score(q, run)
         self.assertTrue(s["gold_touched"])
         self.assertEqual(s["tool_calls"], 1)
+
+
+def stream(*events):
+    return "\n".join(json.dumps(e) for e in events)
+
+
+INIT_BRAIN = {"type": "system", "subtype": "init", "plugins": [{"name": "superpowers"}, {"name": "brain"}]}
+INIT_NONE = {"type": "system", "subtype": "init", "plugins": [{"name": "superpowers"}]}
+RESULT = {"type": "result", "result": "ans", "num_turns": 1, "total_cost_usd": 0.1}
+
+
+class RunErrorTest(unittest.TestCase):
+    def test_no_result_event_is_an_error(self):
+        self.assertIn("no result", retrieval.run_error("brain", retrieval.parse("")))
+
+    def test_brain_plugin_must_load_only_in_the_plugin_arm(self):
+        self.assertIn("brain plugin", retrieval.run_error("brain", retrieval.parse(stream(INIT_BRAIN, RESULT))))
+        self.assertIn("brain plugin", retrieval.run_error("plugin", retrieval.parse(stream(INIT_NONE, RESULT))))
+        self.assertEqual(retrieval.run_error("plugin", retrieval.parse(stream(INIT_BRAIN, RESULT))), "")
+        self.assertEqual(retrieval.run_error("none", retrieval.parse(stream(INIT_NONE, RESULT))), "")
+
+    def test_timeout_becomes_a_failed_call(self):
+        boom = mock.Mock(side_effect=subprocess.TimeoutExpired("claude", 600))
+        with mock.patch.object(retrieval.subprocess, "run", boom):
+            r = retrieval.run_claude(["claude"], Path("."))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(r.stdout, "")
+        self.assertIn("timed out", r.stderr)
+
+    def test_score_dir_does_not_judge_error_rows(self):
+        q = retrieval.load_questions()[0]
+        with tempfile.TemporaryDirectory() as d:
+            results = Path(d)
+            for arm in ("brain", "plugin"):
+                (results / arm).mkdir()
+            (results / "brain" / f"{q['id']}.jsonl").write_text("")  # the call died
+            (results / "plugin" / f"{q['id']}.jsonl").write_text(stream(INIT_BRAIN, RESULT))
+            verdict = {"correct": True, "why": "ok", "judge_cost": 0.01}
+            with mock.patch.object(retrieval, "judge", return_value=verdict) as j, \
+                    contextlib.redirect_stdout(io.StringIO()) as out:
+                retrieval.score_dir(results)
+            rows = {r["arm"]: r for r in json.loads((results / "scores.json").read_text())}
+        j.assert_called_once()
+        self.assertTrue(rows["brain"]["error"])
+        self.assertEqual(rows["plugin"]["error"], "")
+        self.assertIn("errors 1", out.getvalue())
 
 
 if __name__ == "__main__":

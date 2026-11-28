@@ -194,8 +194,12 @@ class AutoDistillTest(unittest.TestCase):
         # Stub claude: never reached with no transcripts, but guards against a real call.
         (bin_ / "claude").write_text('#!/bin/sh\necho \'{"result": "[]"}\'\n')
         (bin_ / "claude").chmod(0o755)
-        self.env = {**os.environ, "CLAUDE_PROJECT_DIR": str(self.root), "HOME": str(home),
-                    "PATH": f"{bin_}:{os.environ['PATH']}"}
+        self.env = {
+            **os.environ,
+            "CLAUDE_PROJECT_DIR": str(self.root),
+            "HOME": str(home),
+            "PATH": f"{bin_}:{os.environ['PATH']}",
+        }
         self.env.pop("BRAIN_DISTILL_CHILD", None)
         self.brain("init")
         self.b = self.root / ".brain"
@@ -204,8 +208,12 @@ class AutoDistillTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def brain(self, cmd, **env):
-        return subprocess.run([sys.executable, str(SCRIPTS / "brain.py"), cmd], env={**self.env, **env},
-                              capture_output=True, text=True)
+        return subprocess.run(
+            [sys.executable, str(SCRIPTS / "brain.py"), cmd],
+            env={**self.env, **env},
+            capture_output=True,
+            text=True,
+        )
 
     def wait_for_status(self, timeout=10):
         status = self.b / ".distill-status"
@@ -242,9 +250,15 @@ class AutoDistillTest(unittest.TestCase):
         self.assertFalse((self.b / ".distill-stamp").exists())
 
     def test_failed_run_shows_in_digest(self):
-        (self.b / ".distill-stamp").write_text(datetime.now(timezone.utc).isoformat() + "\n")
-        (self.b / ".distill-status").write_text("error 2026-11-28 claude -p failed: boom\n")
-        ctx = json.loads(self.brain("context").stdout)["hookSpecificOutput"]["additionalContext"]
+        (self.b / ".distill-stamp").write_text(
+            datetime.now(timezone.utc).isoformat() + "\n"
+        )
+        (self.b / ".distill-status").write_text(
+            "error 2026-11-28 claude -p failed: boom\n"
+        )
+        ctx = json.loads(self.brain("context").stdout)["hookSpecificOutput"][
+            "additionalContext"
+        ]
         self.assertIn("Last distill run failed", ctx)
         self.assertIn("boom", ctx)
 
@@ -257,7 +271,9 @@ class ConsistencyTest(unittest.TestCase):
         self.root = Path(self.tmp.name)
         b = self.root / ".brain"
         (b / "journal").mkdir(parents=True)
-        (b / "decisions.md").write_text("# Decisions\n## 2026-11-01: Use X\nBecause X is small.\n")
+        (b / "decisions.md").write_text(
+            "# Decisions\n## 2026-11-01: Use X\nBecause X is small.\n"
+        )
         (b / "glossary.md").write_text("# Glossary\n## Digest\nThe injected summary.\n")
         (b / "backlog.md").write_text("# Backlog\n- [ ] open item\n- [x] done item\n")
         for day in ("2026-11-01", "2026-11-27", "2026-11-28"):
@@ -268,8 +284,14 @@ class ConsistencyTest(unittest.TestCase):
 
     def test_existing_carries_bodies_backlog_and_recent_journal(self):
         ctx = distill.existing(self.root / ".brain")
-        for s in ("Because X is small.", "The injected summary.", "- [x] done item", "- [ ] open item",
-                  "entry 2026-11-28", "entry 2026-11-27"):
+        for s in (
+            "Because X is small.",
+            "The injected summary.",
+            "- [x] done item",
+            "- [ ] open item",
+            "entry 2026-11-28",
+            "entry 2026-11-27",
+        ):
             self.assertIn(s, ctx)
         self.assertNotIn("entry 2026-11-01", ctx)
 
@@ -279,19 +301,98 @@ class ConsistencyTest(unittest.TestCase):
     def test_runs_without_new_prompts(self):
         home = self.root / "home"
         (home / ".claude/projects").mkdir(parents=True)
-        r = subprocess.run([sys.executable, str(SCRIPTS / "distill.py"), "--dry-run"], capture_output=True, text=True,
-                           env={**os.environ, "CLAUDE_PROJECT_DIR": str(self.root), "HOME": str(home)})
+        r = subprocess.run(
+            [sys.executable, str(SCRIPTS / "distill.py"), "--dry-run"],
+            capture_output=True,
+            text=True,
+            env={**os.environ, "CLAUDE_PROJECT_DIR": str(self.root), "HOME": str(home)},
+        )
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("(no new prompts", r.stdout)
         self.assertIn("Because X is small.", r.stdout)
 
 
+class CliTest(unittest.TestCase):
+    """distill.py as the hook runs it: status, stamp and --since handling."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.b = self.root / ".brain"
+        self.b.mkdir()
+        (self.b / "decisions.md").write_text("# Decisions\n")
+        self.home = self.root / "home"
+        (self.home / ".claude/projects").mkdir(parents=True)
+        self.nobin = self.root / "nobin"  # a PATH with no claude on it
+        self.nobin.mkdir()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_distill(self, *args, path=None):
+        env = {
+            **os.environ,
+            "CLAUDE_PROJECT_DIR": str(self.root),
+            "HOME": str(self.home),
+        }
+        if path:
+            env["PATH"] = path
+        return subprocess.run(
+            [sys.executable, str(SCRIPTS / "distill.py"), *args],
+            capture_output=True,
+            text=True,
+            env=env,
+        )
+
+    def test_failed_run_puts_the_stamp_back_to_since(self):
+        since = "2026-11-01T00:00:00+00:00"
+        (self.b / ".distill-stamp").write_text(
+            "2026-11-28T09:00:00+00:00\n"
+        )  # what the hook just wrote
+        r = self.run_distill("--since", since, path=str(self.nobin))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual((self.b / ".distill-stamp").read_text().strip(), since)
+        self.assertTrue((self.b / ".distill-status").read_text().startswith("error"))
+
+    def test_date_only_since_is_read_as_utc(self):
+        (self.home / ".claude/projects/x").mkdir()
+        (self.home / ".claude/projects/x/s.jsonl").write_text(
+            json.dumps(human("hi", str(self.root))) + "\n"
+        )
+        r = self.run_distill("--since", "2026-11-01", "--dry-run")
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_dry_run_leaves_the_status_alone(self):
+        (self.b / ".distill-status").write_text(
+            "error 2026-11-27 09:00 claude -p failed\n"
+        )
+        self.assertEqual(self.run_distill("--dry-run").returncode, 0)
+        self.assertTrue((self.b / ".distill-status").read_text().startswith("error"))
+
+    def test_write_proposals_tolerates_missing_fields(self):
+        path = distill.write_proposals(
+            self.root, [{"kind": "conflict", "target": "backlog.md"}], "2026-11-28"
+        )
+        self.assertIn("conflict → backlog.md", path.read_text())
+
+
 class RenderTest(unittest.TestCase):
     def test_conflict_without_session_has_no_source_line(self):
         with tempfile.TemporaryDirectory() as d:
-            path = distill.write_proposals(Path(d), [
-                {"kind": "conflict", "target": "decisions.md", "text": "Superseded by x",
-                 "evidence": "a vs b", "session": "", "timestamp": ""}], "2026-11-28")
+            path = distill.write_proposals(
+                Path(d),
+                [
+                    {
+                        "kind": "conflict",
+                        "target": "decisions.md",
+                        "text": "Superseded by x",
+                        "evidence": "a vs b",
+                        "session": "",
+                        "timestamp": "",
+                    }
+                ],
+                "2026-11-28",
+            )
             body = path.read_text()
             self.assertIn("> a vs b", body)
             self.assertNotIn("— session", body)

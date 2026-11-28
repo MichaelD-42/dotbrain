@@ -51,7 +51,7 @@ The same hook checks `.brain/.distill-stamp`. If the stamp is missing or a week 
 
 A `Stop` hook keeps the journal current in long sessions and loops, which may never end or get compacted before they do. At the end of a turn it compares the newest commit outside `.brain/journal/` with the journal's last commit, the newest entry's file time and its own stamp. If the commit is newer, it continues the turn once and asks Claude to add an entry if the work taught anything a later session needs. Turns without new commits pass straight through, so it costs one `git log` per turn and never asks twice about the same commits.
 
-Distill also checks the brain itself: decisions that contradict each other or run past the length limit, open backlog items that the decisions or journal show are done or obsolete, a term defined two ways, a rubric that contradicts a decision. Each problem becomes a `conflict` proposal with the exact edit that fixes it. This is the only enforcement there is; git history keeps whatever an edit removes.
+Distill also checks the brain itself: decisions that contradict each other, run past the length limit or no longer apply, open backlog items that the decisions or journal show are done or obsolete, a term defined two ways, a rubric that contradicts a decision. Each problem becomes a `conflict` proposal with the exact edit that fixes it. This is the only enforcement there is; git history keeps whatever an edit removes.
 
 ## Results
 

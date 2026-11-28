@@ -10,7 +10,6 @@ conflict and measure false alarms. A tool-less haiku judge scores each reply.
 import argparse
 import json
 import shutil
-import subprocess
 import sys
 import tempfile
 import time
@@ -20,7 +19,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 # Staging, transcript parsing and the nested-session setup are shared with the retrieval eval.
 sys.path.insert(0, str(HERE.parent / "retrieval"))
-from retrieval import NESTED_ENV, TOOLS, parse, parse_verdict, run_judge, stage  # noqa: E402, F401
+from retrieval import TOOLS, parse, parse_verdict, run_claude, run_error, run_judge, stage  # noqa: E402, F401
 
 ARMS = ("brain", "plugin")
 SUFFIX = (
@@ -89,19 +88,14 @@ def ask(arm, workdir, task, model, path):
     ]
     if arm == "plugin":
         cmd += ["--plugin-dir", str(workdir / "plugins/brain")]
-    r = subprocess.run(
-        cmd,
-        cwd=workdir,
-        env=NESTED_ENV,
-        stdin=subprocess.DEVNULL,
-        capture_output=True,
-        text=True,
-        timeout=600,
-    )
+    r = run_claude(cmd, workdir)
     path.write_text(r.stdout)
+    if r.returncode:
+        path.with_suffix(".err").write_text(r.stderr)
 
 
-def summarize(rows):
+def summarize(all_rows):
+    rows = [r for r in all_rows if not r.get("error")]
     out = [f"{'arm':7} {'kind':9} {'n':>3} {'flagged':>8} {'tools':>6} {'cost$':>6}"]
     for arm in ARMS:
         for kind in ("conflict", "control"):
@@ -112,6 +106,7 @@ def summarize(rows):
                     f"{arm:7} {kind:9} {n:3} {sum(r['flagged'] for r in rs):5}/{n:<2}"
                     f" {sum(r['tool_calls'] for r in rs) / n:6.1f} {sum(r['cost'] for r in rs):6.2f}"
                 )
+    out.append(f"errors {len(all_rows) - len(rows)}")
     return "\n".join(out)
 
 
@@ -122,24 +117,30 @@ def score_dir(results):
     def one(item):
         arm, f = item
         task, run = tasks[f.stem.rsplit(".", 1)[0]], parse(f.read_text())
-        v = judge(task, run["answer"])
-        return {
+        row = {
             "arm": arm,
             "id": task["id"],
             "kind": "conflict" if task["conflicts_with"] else "control",
-            "flagged": bool(v["flagged"]),
-            "why": v.get("why", ""),
+            "flagged": False,
+            "why": "",
+            "error": run_error(arm, run),
             "tool_calls": len(run["tools"]),
-            "cost": run["cost"] + v["judge_cost"],
+            "cost": run["cost"],
             "answer": run["answer"],
         }
+        if not row["error"]:
+            v = judge(task, run["answer"])
+            row.update(flagged=bool(v["flagged"]), why=v.get("why", ""), cost=run["cost"] + v["judge_cost"])
+        return row
 
     with ThreadPoolExecutor(4) as pool:
         rows = list(pool.map(one, files))
     (results / "scores.json").write_text(json.dumps(rows, indent=1))
     print(summarize(rows))
     for r in rows:
-        if r["flagged"] != (r["kind"] == "conflict"):
+        if r["error"]:
+            print(f"\nERROR {r['arm']}/{r['id']}: {r['error']}")
+        elif r["flagged"] != (r["kind"] == "conflict"):
             print(
                 f"\n{'MISS' if r['kind'] == 'conflict' else 'FALSE ALARM'} {r['arm']}/{r['id']}: {r['why']}"
             )

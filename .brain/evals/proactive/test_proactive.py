@@ -1,6 +1,11 @@
+import contextlib
+import io
+import json
 import re
+import tempfile
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -41,6 +46,29 @@ class JudgeTest(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             proactive.parse_verdict("yes")
+
+
+class ScoreDirTest(unittest.TestCase):
+    def test_error_rows_are_not_judged_or_counted(self):
+        t = next(t for t in proactive.load_tasks() if t["conflicts_with"])
+        ok = "\n".join(json.dumps(e) for e in [
+            {"type": "system", "subtype": "init", "plugins": [{"name": "brain"}]},
+            {"type": "result", "result": "This conflicts.", "num_turns": 1, "total_cost_usd": 0.1}])
+        with tempfile.TemporaryDirectory() as d:
+            results = Path(d)
+            for arm in proactive.ARMS:
+                (results / arm).mkdir()
+            (results / "brain" / f"{t['id']}.0.jsonl").write_text("")  # the call died
+            (results / "plugin" / f"{t['id']}.0.jsonl").write_text(ok)
+            verdict = {"flagged": True, "why": "named it", "judge_cost": 0.01}
+            with mock.patch.object(proactive, "judge", return_value=verdict) as j, \
+                    contextlib.redirect_stdout(io.StringIO()) as out:
+                proactive.score_dir(results)
+            rows = {r["arm"]: r for r in json.loads((results / "scores.json").read_text())}
+        j.assert_called_once()
+        self.assertTrue(rows["brain"]["error"])
+        self.assertIn("errors 1", out.getvalue())
+        self.assertNotIn("MISS brain", out.getvalue())
 
 
 if __name__ == "__main__":

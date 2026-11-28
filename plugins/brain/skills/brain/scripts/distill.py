@@ -175,11 +175,12 @@ def write_proposals(root, proposals, date):
     for i, p in enumerate(proposals, 1):
         out += [
             "",
-            f"### {i}. {p['kind']} → {p['target']}",
+            # .get: one proposal missing a field must not cost the whole paid run
+            f"### {i}. {p.get('kind', '?')} → {p.get('target', '?')}",
             "",
-            p["text"].strip(),
+            str(p.get("text", "")).strip(),
             "",
-            f"> {p['evidence'].strip()}",
+            f"> {str(p.get('evidence', '')).strip()}",
         ]
         if p.get("session"):  # conflicts come from the brain itself, not a session
             out.append(f"— session {p['session']}, {p.get('timestamp', '?')}")
@@ -187,7 +188,7 @@ def write_proposals(root, proposals, date):
     return path
 
 
-def main():
+def parse_args():
     ap = argparse.ArgumentParser()
     ap.add_argument("--days", type=int, default=7)
     ap.add_argument(
@@ -201,8 +202,10 @@ def main():
         help="print the prompt instead of calling the model",
     )
     ap.add_argument("--projects", type=Path, default=Path.home() / ".claude/projects")
-    a = ap.parse_args()
+    return ap.parse_args()
 
+
+def main(a):
     root = Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()).resolve()
     if not (root / ".brain").is_dir():
         sys.exit(f"no .brain/ in {root}")
@@ -211,6 +214,8 @@ def main():
         if a.since
         else datetime.now(timezone.utc) - timedelta(days=a.days)
     )
+    if since.tzinfo is None:  # a bare date typed by hand; transcripts are in UTC
+        since = since.replace(tzinfo=timezone.utc)
     xs = list(exchanges(a.projects, root, since))
     # No new prompts still leaves the consistency check worth running.
     block, dropped = (
@@ -253,23 +258,31 @@ def main():
     return f"{note}; {n} proposal{'s' * (n != 1)} in {path.relative_to(root)}"
 
 
-def record(status, msg):
-    """One status line the digest reads, so a failing background run doesn't go unnoticed."""
+def record(a, status, msg):
+    """One status line the digest reads, so a failing background run doesn't go unnoticed.
+
+    A dry run records nothing. A failed run puts the stamp back to its --since, so the next
+    session start retries from there instead of skipping the failed week's prompts.
+    """
     brain = Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()) / ".brain"
-    if brain.is_dir():
-        line = " ".join(f"{status} {datetime.now():%Y-%m-%d %H:%M} {msg}".split())[:300]
-        (brain / ".distill-status").write_text(line + "\n")
+    if a.dry_run or not brain.is_dir():
+        return
+    line = " ".join(f"{status} {datetime.now():%Y-%m-%d %H:%M} {msg}".split())[:300]
+    (brain / ".distill-status").write_text(line + "\n")
+    if status == "error" and a.since:
+        (brain / ".distill-stamp").write_text(a.since + "\n")
 
 
 if __name__ == "__main__":
+    args = parse_args()
     try:
-        msg = main()
+        msg = main(args)
     except SystemExit as e:
         if e.code not in (0, None):
-            record("error", str(e.code))
+            record(args, "error", str(e.code))
         raise
     except Exception as e:
-        record("error", f"{type(e).__name__}: {e}")
+        record(args, "error", f"{type(e).__name__}: {e}")
         raise
     print(msg)
-    record("ok", msg)
+    record(args, "ok", msg)

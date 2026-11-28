@@ -1,6 +1,6 @@
 ---
 name: brain
-description: Use when writing to a repo's .brain/ (journaling work, adding a glossary term, backlog item or decision) or when setting up .brain/ in a repo that lacks one
+description: Use when writing to a repo's .brain/ (journaling work, adding a glossary term, backlog item, capability or decision) or when setting up .brain/ in a repo that lacks one
 allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/brain.py *)
 ---
 
@@ -15,7 +15,8 @@ allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/brain.py *)
 | File | Write when | Format |
 |------|-----------|--------|
 | `glossary.md` | A project term, acronym or overloaded word comes up that a newcomer would misread | `## Term`, then one to three sentences. Alphabetical. |
-| `backlog.md` | Work is deferred, a follow-up is spotted, or the user says "later" | `- [ ] item` at the top; tick `- [x]` when done, don't delete |
+| `backlog.md` | Work is deferred, a follow-up is spotted, or the user says "later" | `- [ ] item` at the top. Delete the line when the work is done or dropped; git history keeps it |
+| `capabilities.md` | Work ships that changes what the project can do, typically closing a backlog item | `- YYYY-MM-DD: capability` at the top, stated as what it does now, like a changelog line |
 | `decisions.md` | A choice is made that someone would otherwise relitigate: costly to reverse, or a real choice between alternatives | Append `## YYYY-MM-DD: choice`, the heading stating the choice, then one paragraph of at most ~80 words: why in one or two sentences, then `Lost:` in one. Leave out how it was built; code and git hold that. A decision that needs more is usually two |
 | `journal/YYYY-MM-DD.md` | Before ending a session that changed something, found something, or hit a dead end, and whenever the Stop hook says there are commits the journal hasn't seen. Answering it with "nothing to add" is fine | `# YYYY-MM-DD` once, then `## topic` per entry: what happened, what was learned, what's next |
 | `plans/`, `specs/` | superpowers writes plans and specs here instead of `docs/superpowers/` | superpowers' own format |
@@ -43,7 +44,7 @@ The SessionStart digest shows `## ` headings, open backlog lines and glossary te
 ## Rules
 
 - Record the conclusion and its reason, not the transcript. If git log or the code already says it, don't repeat it.
-- Correct wrong entries in place. A journal entry is history and stays; a glossary entry or open backlog item is current state and gets fixed.
+- Correct wrong entries in place. A journal entry is history and stays; a glossary entry or backlog item is current state and gets fixed.
 - A decision that replaces another deletes the old entry, or the part of it that no longer holds, and says `Replaces: <old heading>`. Git history keeps the old text. Otherwise don't rewrite an old decision's reasoning.
 - Personal or cross-project preferences go in Claude's user memory, not `.brain/`. `.brain/` is about this project and is committed with it.
 - Dates are absolute (`2026-11-28`), never "yesterday" or "last week".

@@ -14,13 +14,14 @@ from pathlib import Path
 SEED = {
     ".gitignore": "# Machine-local: distill and journal-nudge state, and proposals drafted from one person's transcripts.\n.distill-*\n.journal-nudge\nproposals/\n",
     "glossary.md": "# Glossary\n\n<!-- One `## Term` heading per entry, definition below it. Alphabetical. -->\n",
-    "backlog.md": "# Backlog\n\n<!-- `- [ ] item` open, `- [x] item` done. Newest open items at the top. -->\n",
+    "backlog.md": "# Backlog\n\n<!-- `- [ ] item`, newest at the top. Delete an item once it's done or dropped; git history keeps it, and shipped work goes to capabilities.md. -->\n",
+    "capabilities.md": "# Capabilities\n\n<!-- What the project can do now, like a changelog: `- YYYY-MM-DD: capability`, newest at the top. Add a line when work ships, typically the backlog item it closes. -->\n",
     "decisions.md": "# Decisions\n\n<!-- Append `## YYYY-MM-DD: choice`, then one paragraph of at most ~80 words: why, then `Lost:`. A decision that replaces another deletes it and says `Replaces: <old heading>`; git history keeps the old one. -->\n",
 }
 DIRS = ("journal", "plans", "specs", "scripts", "rubrics", "evals")
 
 GUIDE = """\
-This repo keeps its project knowledge in `.brain/`: glossary.md, backlog.md, decisions.md, \
+This repo keeps its project knowledge in `.brain/`: glossary.md, backlog.md, capabilities.md, decisions.md, \
 journal/YYYY-MM-DD.md, plans/, specs/, scripts/, rubrics/, evals/.
 - Before calling work done, check it against any `.brain/rubrics/` file for that kind of artifact, \
 and run any `.brain/evals/` suite that covers what you changed.

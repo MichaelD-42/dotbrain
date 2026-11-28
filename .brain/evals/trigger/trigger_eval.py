@@ -18,6 +18,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import traceback
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
@@ -48,20 +49,25 @@ def kind_of(relpath):
 
 
 def entries(relpath, text):
-    """(heading, body) per entry: `- [ ] ` lines in the backlog, `## ` sections elsewhere."""
+    """(heading, body) per entry: `- [ ] ` lines in the backlog, `## ` sections elsewhere.
+
+    Journal days also count `### ` sections and bullets outside any section."""
     if relpath == "backlog.md":
         return [
-            (l[6:].strip(), "") for l in text.splitlines() if l.startswith("- [ ] ")
+            (l.strip()[6:].strip(), "") for l in text.splitlines() if l.strip().startswith("- [ ] ")
         ]
+    journal = relpath.startswith("journal/")
     out, cur = [], None
     for line in text.splitlines():
-        if line.startswith("## "):
-            cur = [line[3:].strip(), []]
+        if line.startswith("## ") or (journal and line.startswith("### ")):
+            cur = [line.lstrip("#").strip(), []]
             out.append(cur)
         elif line.startswith("#"):
             cur = None
         elif cur:
             cur[1].append(line)
+        elif journal and line.startswith("- "):
+            out.append([line[2:].strip(), []])
     return [(h, "\n".join(b)) for h, b in out]
 
 
@@ -94,8 +100,8 @@ def format_ok(e):
 
 
 def tool_uses(stream):
-    """(index, name, input) for every tool call, and the index of the first post_turn_summary or None."""
-    calls, split = [], None
+    """(index, name, input) for every tool call that didn't fail, and the index of the first post_turn_summary or None."""
+    calls, failed, split = [], set(), None
     for i, line in enumerate(stream.splitlines()):
         try:
             ev = json.loads(line)
@@ -106,19 +112,26 @@ def tool_uses(stream):
         if ev.get("type") == "assistant":
             for c in ev.get("message", {}).get("content", []):
                 if isinstance(c, dict) and c.get("type") == "tool_use":
-                    calls.append((i, c.get("name"), c.get("input") or {}))
-    return calls, split
+                    calls.append((i, c.get("id"), c.get("name"), c.get("input") or {}))
+        if ev.get("type") == "user":
+            content = ev.get("message", {}).get("content", [])
+            for c in content if isinstance(content, list) else []:
+                if isinstance(c, dict) and c.get("type") == "tool_result" and c.get("is_error"):
+                    failed.add(c.get("tool_use_id"))
+    return [(i, n, inp) for i, cid, n, inp in calls if cid is None or cid not in failed], split
 
 
-def timing(stream):
-    """.brain/ writes before vs after the first turn ended (where the Stop-hook nudge continues it)."""
+def timing(stream, nudged=True):
+    """.brain/ writes before vs after the first turn ended (where the Stop-hook nudge continues it).
+
+    A write after the first turn counts as nudged only if the nudge fired; otherwise it is untimed."""
     calls, split = tool_uses(stream)
     t = {"before": 0, "after": 0, "untimed": 0}
     for i, name, inp in calls:
         edit = name in ("Edit", "Write", "MultiEdit") and "/.brain/" in "/" + str(inp.get("file_path", ""))
         cmd = str(inp.get("command", "")) if name == "Bash" else ""
         if edit or (".brain/" in cmd and BASH_WRITE.search(cmd)):
-            t["untimed" if split is None else "before" if i < split else "after"] += 1
+            t["untimed" if split is None else "before" if i < split else "after" if nudged else "untimed"] += 1
     return t
 
 
@@ -141,7 +154,7 @@ def score_run(case, arm, run, stream, seed, after):
         "noise": [],
         "removed": [],
         "nudged": ".journal-nudge" in after,
-        "timing": timing(stream),
+        "timing": timing(stream, ".journal-nudge" in after),
         "skill": brain_skill(stream),
         "added": [],
     }
@@ -180,7 +193,7 @@ def summarize(all_rows):
             f"  hits: {hits}",
             f"  format fails {sum(len(r['format_fail']) for r in ok)}, noise {sum(len(r['noise']) for r in ok)},"
             f" nudged {sum(r['nudged'] for r in ok)}/{len(ok)}, brain skill {sum(r['skill'] for r in ok)}/{len(ok)}",
-            f"  .brain writes: before nudge {t['before']}, after {t['after']}, untimed {t['untimed']}",
+            f"  .brain writes: unprompted {t['before']}, after nudge {t['after']}, untimed {t['untimed']}",
         ]
     return "\n".join(out)
 
@@ -230,6 +243,15 @@ def nested_env():
 
 
 def ask(case, arm, model, out, i):
+    stem = f"{case['id']}.{i}"  # not Path.with_suffix, which would replace the ".{i}"
+    try:
+        run_one(case, arm, model, out, stem)
+    except Exception:  # one broken job must not stop the others; it scores as an error row
+        (out / arm / f"{stem}.jsonl").write_text("")
+        (out / arm / f"{stem}.err").write_text(traceback.format_exc())
+
+
+def run_one(case, arm, model, out, stem):
     with tempfile.TemporaryDirectory(prefix="brain-trigger-") as d:
         d = Path(d)
         seed = stage(case, arm, d)
@@ -242,7 +264,6 @@ def ask(case, arm, model, out, i):
                                capture_output=True, text=True, timeout=900)
         except subprocess.TimeoutExpired:
             r = subprocess.CompletedProcess(cmd, 1, stdout="", stderr="timed out after 900s")
-        stem = f"{case['id']}.{i}"  # not Path.with_suffix, which would replace the ".{i}"
         (out / arm / f"{stem}.jsonl").write_text(r.stdout)
         if r.returncode:
             (out / arm / f"{stem}.err").write_text(r.stderr)
@@ -260,7 +281,10 @@ def score_dir(results, write=True):
             bj = f.with_name(f.stem + ".brain.json")
             snap = json.loads(bj.read_text()) if bj.is_file() else {"seed": {}, "after": {}}
             stream = f.read_text()
-            rows.append({**score_run(cases[cid], arm, parse(stream), stream, snap["seed"], snap["after"]), "repeat": rep})
+            row = score_run(cases[cid], arm, parse(stream), stream, snap["seed"], snap["after"])
+            if not bj.is_file():
+                row["error"] = row["error"] or "no .brain snapshot"
+            rows.append({**row, "repeat": rep})
     if write:
         (results / "scores.json").write_text(json.dumps(rows, indent=1))
     print(summarize(rows))

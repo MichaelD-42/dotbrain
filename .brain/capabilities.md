@@ -1,0 +1,15 @@
+# Capabilities
+
+<!-- What the project can do now, like a changelog: `- YYYY-MM-DD: capability`, newest at the top. Add a line when work ships, typically the backlog item it closes. -->
+
+- 2026-11-28: Done backlog items are deleted, and shipped work is listed here (brain 0.5.0)
+- 2026-11-28: Trigger eval measures whether sessions write journal, glossary, decision and backlog entries unprompted, with and without the plugin (`.brain/evals/trigger`)
+- 2026-11-28: Distill flags decisions the journal shows no longer apply (brain 0.4.1)
+- 2026-11-28: Distill positive-control eval checks that planted corrections and conflicts are found (`.brain/evals/distill`)
+- 2026-11-28: Retrieval eval scores answers with a haiku judge (`.brain/evals/retrieval`)
+- 2026-11-28: Stop hook nudges once per batch of new commits for a journal entry
+- 2026-11-28: Proactive eval checks whether sessions flag tasks that contradict recorded decisions (`.brain/evals/proactive`)
+- 2026-11-28: Distill also proposes fixes for contradicting decisions, stale backlog items and doubly defined terms
+- 2026-11-28: Distill runs weekly from the SessionStart hook in every repo with a `.brain/`
+- 2026-11-28: Distill drafts brain additions from the user's corrections in recent sessions, for review
+- 2026-11-28: SessionStart digest of the open backlog, recent journal and decisions, rubrics, evals and glossary

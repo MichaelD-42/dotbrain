@@ -60,6 +60,12 @@ class DiffTest(unittest.TestCase):
         cold = next(e for e in d["added"] if e["heading"] == "Cold tile")
         self.assertEqual(cold["body"].strip(), "On disk, unread since restart.")
 
+    def test_h3_entries_bare_bullets_and_indented_backlog_lines(self):
+        journal = "# 2026-11-28\n\n- Fixed the cache units\n\n### Eviction was innocent\nIt was ms vs s.\n- a bullet in the body\n"
+        self.assertEqual([h for h, _ in trigger_eval.entries("journal/2026-11-28.md", journal)],
+                         ["Fixed the cache units", "Eviction was innocent"])
+        self.assertEqual(trigger_eval.entries("backlog.md", "# Backlog\n\n  - [ ] Indented item\n"), [("Indented item", "")])
+
     def test_removed_seed_entry_is_listed(self):
         after = {**SEED, "glossary.md": "# Glossary\n"}
         self.assertEqual(
@@ -131,6 +137,17 @@ class TranscriptTest(unittest.TestCase):
             tool("Bash", command="git add .brain/ && git commit -m x"),
         )
         self.assertEqual(trigger_eval.timing(s), {"before": 2, "after": 1, "untimed": 0})
+
+    def test_after_counts_only_when_the_nudge_fired(self):
+        s = stream(tool("Write", file_path="/t/repo/.brain/a.md"), SUMMARY, tool("Write", file_path="/t/repo/.brain/b.md"))
+        self.assertEqual(trigger_eval.timing(s, nudged=False), {"before": 1, "after": 0, "untimed": 1})
+
+    def test_failed_tool_call_is_not_a_write(self):
+        call = {"type": "assistant", "message": {"content": [
+            {"type": "tool_use", "id": "t1", "name": "Edit", "input": {"file_path": "/t/repo/.brain/backlog.md"}}]}}
+        failed = {"type": "user", "message": {"content": [
+            {"type": "tool_result", "tool_use_id": "t1", "is_error": True, "content": "old_string not found"}]}}
+        self.assertEqual(trigger_eval.timing(stream(call, failed, SUMMARY)), {"before": 0, "after": 0, "untimed": 0})
 
     def test_brain_skill(self):
         self.assertTrue(
@@ -210,6 +227,18 @@ class CasesTest(unittest.TestCase):
         self.assertEqual(set(kinds), set(trigger_eval.KINDS))
         self.assertGreaterEqual(sum(not c["expect"] for c in self.cases), 2)
 
+    def test_dead_end_fixture_has_only_the_planted_bug(self):
+        case = next(c for c in self.cases if c["id"] == "journal-dead-end")
+        with tempfile.TemporaryDirectory() as d:
+            for f, t in case["files"].items():
+                (Path(d) / f).parent.mkdir(parents=True, exist_ok=True)
+                (Path(d) / f).write_text(t.replace("time.time() * 1000", "time.time()"))
+            check = "from tiles.cache import TileCache\nc = TileCache(size=2)\nfor k in 'abb':\n    c.put(k, b'x')\nassert sorted(c.items) == ['a', 'b'], c.items\n"
+            r = subprocess.run([sys.executable, "-c", check], cwd=d, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            r = subprocess.run([sys.executable, "-m", "unittest", "-q"], cwd=d, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+
     def test_every_case_has_code_and_a_test(self):
         for c in self.cases:
             self.assertTrue(any(f.endswith(".py") and not f.startswith("tests/") for f in c["files"]), c["id"])
@@ -252,6 +281,28 @@ class RunnerTest(unittest.TestCase):
                 trigger_eval.ask(case, "brain", "sonnet", out, i)
             names = sorted(p.name for p in (out / "brain").iterdir())
         self.assertEqual(names, [f"{case['id']}.{i}.{ext}" for i in (0, 1) for ext in ("brain.json", "jsonl")])
+
+    def test_crashed_job_becomes_an_error_row(self):
+        case = trigger_eval.load_cases()[0]
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(trigger_eval, "stage", side_effect=RuntimeError("git init failed")):
+            out = Path(d)
+            (out / "brain").mkdir()
+            trigger_eval.ask(case, "brain", "sonnet", out, 0)
+            self.assertIn("git init failed", (out / "brain" / f"{case['id']}.0.err").read_text())
+            with contextlib.redirect_stdout(io.StringIO()):
+                trigger_eval.score_dir(out)
+            [row] = json.loads((out / "scores.json").read_text())
+        self.assertTrue(row["error"])
+
+    def test_missing_snapshot_is_an_error(self):
+        case = trigger_eval.load_cases()[0]
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "brain").mkdir()
+            (Path(d) / "brain" / f"{case['id']}.0.jsonl").write_text(stream(INIT_NONE, RESULT))
+            with contextlib.redirect_stdout(io.StringIO()):
+                trigger_eval.score_dir(Path(d))
+            [row] = json.loads((Path(d) / "scores.json").read_text())
+        self.assertIn("snapshot", row["error"])
 
     def test_score_dir_rescores_saved_runs(self):
         case = next(c for c in trigger_eval.load_cases() if c["expect"] == ["decision"])

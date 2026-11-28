@@ -34,3 +34,6 @@ The heading states the choice; the body gives why and `Lost:`. How it was built 
 
 ## 2026-11-28: Journal on a Stop-hook nudge per batch of new commits, not at session end
 Long sessions and loops may never end, and compaction drops what wasn't written, so the Stop hook continues the turn once when commits are newer than the journal and lets Claude decide whether an entry is due. Commits mark milestones; one nudge per batch keeps it quiet. Lost: journaling uncommitted work, and one extra short turn per committing iteration in a fast loop.
+
+## 2026-11-28: Delete done backlog items; list shipped capabilities in capabilities.md
+Ticked lines piled up in the backlog and the distill prompt, and git history already keeps them. What the project can do now is worth one read, so `capabilities.md` holds a dated line per shipped capability, newest first, like a changelog. Lost: the done list in the backlog itself, and a second file the skill has to remember to write.

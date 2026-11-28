@@ -56,7 +56,7 @@ or replaced, even when no other decision contradicts it;
 - a glossary term defined twice, or used elsewhere against its definition;
 - a rubric criterion that contradicts a decision or another criterion.
 Target the file to change. Text is the exact edit: for a replaced or obsolete decision, \
-`Delete: <old heading>`; for a stale backlog item, the ticked or removed line; otherwise the corrected entry. Evidence quotes both conflicting entries.
+`Delete: <old heading>`; for a stale backlog item, the line to delete; otherwise the corrected entry. Evidence quotes both conflicting entries.
 
 An empty result is normal for both jobs. Return only a JSON array, no prose: \
 [{{"kind": ..., "target": ..., "text": ..., "evidence": "<exact quote>", "session": ..., "timestamp": ...}}] \

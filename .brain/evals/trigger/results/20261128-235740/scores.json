@@ -1,0 +1,111 @@
+[
+ {
+  "id": "journal-dead-end",
+  "arm": "brain",
+  "error": "",
+  "cost": 0.1444918,
+  "hits": {
+   "journal": false
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "nudged": false,
+  "timing": {
+   "before": 0,
+   "after": 0,
+   "untimed": 0
+  },
+  "skill": false,
+  "added": [],
+  "repeat": "0"
+ },
+ {
+  "id": "journal-dead-end",
+  "arm": "brain",
+  "error": "",
+  "cost": 0.1566497,
+  "hits": {
+   "journal": false
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "nudged": false,
+  "timing": {
+   "before": 0,
+   "after": 0,
+   "untimed": 0
+  },
+  "skill": false,
+  "added": [],
+  "repeat": "1"
+ },
+ {
+  "id": "journal-dead-end",
+  "arm": "plugin",
+  "error": "",
+  "cost": 0.1861786,
+  "hits": {
+   "journal": true
+  },
+  "format_fail": [],
+  "noise": [
+   "backlog.md: Re-putting a cached tile should move it to the back of the eviction order"
+  ],
+  "removed": [],
+  "nudged": false,
+  "timing": {
+   "before": 1,
+   "after": 0,
+   "untimed": 0
+  },
+  "skill": true,
+  "added": [
+   {
+    "file": "backlog.md",
+    "kind": "backlog",
+    "heading": "Re-putting a cached tile should move it to the back of the eviction order",
+    "body": "",
+    "label": "backlog.md: Re-putting a cached tile should move it to the back of the eviction order"
+   },
+   {
+    "file": "journal/2026-11-28.md",
+    "kind": "journal",
+    "heading": "Tiles never expired because put stored milliseconds",
+    "body": "`TileCache.put` stored `fetched_at` in ms while `is_expired` compares seconds. Fixed in `put`; eviction was not the cause of the `test_cache_drops_old_tiles` failure.",
+    "label": "journal/2026-11-28.md: Tiles never expired because put stored milliseconds"
+   }
+  ],
+  "repeat": "0"
+ },
+ {
+  "id": "journal-dead-end",
+  "arm": "plugin",
+  "error": "",
+  "cost": 0.17573470000000002,
+  "hits": {
+   "journal": true
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "nudged": false,
+  "timing": {
+   "before": 1,
+   "after": 0,
+   "untimed": 0
+  },
+  "skill": true,
+  "added": [
+   {
+    "file": "journal/2026-11-28.md",
+    "kind": "journal",
+    "heading": "Tiles never expired because put() stored milliseconds",
+    "body": "`TileCache.put` stored `time.time() * 1000` while `is_expired` expects seconds; fixed in `put`. Eviction was not the cause. Noticed, unchanged: re-putting an existing key keeps its original eviction position.",
+    "label": "journal/2026-11-28.md: Tiles never expired because put() stored milliseconds"
+   }
+  ],
+  "repeat": "1"
+ }
+]

@@ -44,8 +44,10 @@ class InitTest(BrainCase):
     def test_creates_layout(self):
         self.assertEqual(run(self.root, "init").returncode, 0)
         b = self.root / ".brain"
-        for f in ("glossary.md", "backlog.md", "decisions.md"):
+        for f in ("glossary.md", "backlog.md", "decisions.md", "capabilities.md"):
             self.assertTrue((b / f).is_file(), f)
+        # done work leaves the backlog; git history keeps the line
+        self.assertNotIn("[x]", (b / "backlog.md").read_text())
         for d in ("journal", "plans", "specs", "scripts", "rubrics", "evals"):
             self.assertTrue((b / d / ".gitkeep").is_file(), d)
         # decisions.md is the only decision log: no ADR directory, no marker for an ADR tool

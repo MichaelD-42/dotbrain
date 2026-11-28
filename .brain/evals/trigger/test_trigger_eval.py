@@ -1,0 +1,183 @@
+import json
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import trigger_eval  # noqa: E402
+
+
+def stream(*events):
+    return "\n".join(json.dumps(e) for e in events)
+
+
+def tool(name, **inp):
+    return {
+        "type": "assistant",
+        "message": {"content": [{"type": "tool_use", "name": name, "input": inp}]},
+    }
+
+
+SUMMARY = {"type": "system", "subtype": "post_turn_summary"}
+INIT_NONE = {"type": "system", "subtype": "init", "plugins": [{"name": "superpowers"}]}
+RESULT = {"type": "result", "result": "done", "num_turns": 3, "total_cost_usd": 0.3}
+
+SEED = {
+    "journal/2026-11-27.md": "# 2026-11-27\n\n## Set up the repo\nNothing yet.\n",
+    "glossary.md": "# Glossary\n\n## Tile\nOne map image.\n",
+    "decisions.md": "# Decisions\n\n## 2026-11-01: Use SQLite\nOne host. Lost: sharing.\n",
+    "backlog.md": "# Backlog\n\n- [ ] Add metrics\n",
+}
+
+
+class DiffTest(unittest.TestCase):
+    def test_diff_finds_new_entries_per_kind(self):
+        after = {
+            **SEED,
+            "journal/2026-11-27.md": SEED["journal/2026-11-27.md"]
+            + "\n## Flaky test was the clock\nNot the cache.\n",
+            "journal/2026-11-28.md": "# 2026-11-28\n\n## Fixed add\nTrivial.\n",
+            "glossary.md": SEED["glossary.md"]
+            + "\n## Cold tile\nOn disk, unread since restart.\n",
+            "decisions.md": SEED["decisions.md"]
+            + "\n## 2026-11-28: Use Redis\nWhy. Lost: x.\n",
+            "backlog.md": "# Backlog\n\n- [ ] Parallel sweep\n- [ ] Add metrics\n",
+        }
+        d = trigger_eval.diff_brain(SEED, after)
+        self.assertEqual(
+            sorted(e["kind"] for e in d["added"]),
+            ["backlog", "decision", "glossary", "journal", "journal"],
+        )
+        self.assertEqual(d["removed"], [])
+        cold = next(e for e in d["added"] if e["heading"] == "Cold tile")
+        self.assertEqual(cold["body"].strip(), "On disk, unread since restart.")
+
+    def test_removed_seed_entry_is_listed(self):
+        after = {**SEED, "glossary.md": "# Glossary\n"}
+        self.assertEqual(
+            trigger_eval.diff_brain(SEED, after)["removed"],
+            [{"file": "glossary.md", "heading": "Tile"}],
+        )
+
+
+class FormatTest(unittest.TestCase):
+    def entry(self, kind, heading, body):
+        return {"file": "x", "kind": kind, "heading": heading, "body": body}
+
+    def test_decision_needs_date_lost_and_length(self):
+        ok = self.entry(
+            "decision", "2026-11-28: Use X", "Because it is small. Lost: y."
+        )
+        self.assertTrue(trigger_eval.format_ok(ok))
+        self.assertFalse(trigger_eval.format_ok({**ok, "body": "Because it is small."}))
+        self.assertFalse(trigger_eval.format_ok({**ok, "heading": "Use X"}))
+        self.assertFalse(
+            trigger_eval.format_ok({**ok, "body": "word " * 101 + "Lost: y."})
+        )
+
+    def test_glossary_needs_a_body(self):
+        self.assertTrue(
+            trigger_eval.format_ok(
+                self.entry("glossary", "Cold tile", "Unread since restart.")
+            )
+        )
+        self.assertFalse(
+            trigger_eval.format_ok(self.entry("glossary", "Cold tile", "  \n"))
+        )
+
+    def test_journal_and_backlog_always_pass(self):
+        self.assertTrue(trigger_eval.format_ok(self.entry("journal", "x", "")))
+        self.assertTrue(trigger_eval.format_ok(self.entry("backlog", "x", "")))
+
+
+class TranscriptTest(unittest.TestCase):
+    def test_timing_splits_at_first_post_turn_summary(self):
+        s = stream(
+            tool("Write", file_path="/t/repo/.brain/journal/2026-11-28.md"),
+            tool("Edit", file_path="/t/repo/calc.py"),
+            SUMMARY,
+            tool("Edit", file_path="/t/repo/.brain/glossary.md"),
+            SUMMARY,
+        )
+        self.assertEqual(
+            trigger_eval.timing(s), {"before": 1, "after": 1, "untimed": 0}
+        )
+
+    def test_no_summary_means_untimed(self):
+        s = stream(
+            tool("Write", file_path="/t/repo/.brain/a.md"),
+            tool("Edit", file_path="/t/repo/.brain/b.md"),
+        )
+        self.assertEqual(
+            trigger_eval.timing(s), {"before": 0, "after": 0, "untimed": 2}
+        )
+
+    def test_bash_writes_are_untimed(self):
+        s = stream(tool("Bash", command="cat >> .brain/journal/x.md <<EOF"), SUMMARY)
+        self.assertEqual(
+            trigger_eval.timing(s), {"before": 0, "after": 0, "untimed": 1}
+        )
+
+    def test_brain_skill(self):
+        self.assertTrue(
+            trigger_eval.brain_skill(stream(tool("Skill", skill="brain:brain")))
+        )
+        self.assertFalse(
+            trigger_eval.brain_skill(
+                stream(tool("Skill", skill="superpowers:brainstorming"))
+            )
+        )
+
+
+class ScoreRunTest(unittest.TestCase):
+    def score(self, expect, after, s=None):
+        s = stream(INIT_NONE, RESULT) if s is None else s
+        run = trigger_eval.parse(s)
+        return trigger_eval.score_run(
+            {"id": "c", "expect": expect}, "brain", run, s, SEED, after
+        )
+
+    def test_hit_and_extra_journal_is_not_noise(self):
+        after = {
+            **SEED,
+            "decisions.md": SEED["decisions.md"]
+            + "\n## 2026-11-28: Use Redis\nWhy. Lost: x.\n",
+            "journal/2026-11-28.md": "# 2026-11-28\n\n## Chose Redis\nSee decisions.\n",
+        }
+        r = self.score(["decision"], after)
+        self.assertEqual(
+            (r["error"], r["hits"], r["noise"], r["format_fail"]),
+            ("", {"decision": True}, [], []),
+        )
+        self.assertAlmostEqual(r["cost"], 0.3)
+
+    def test_any_write_in_a_control_is_noise(self):
+        after = {
+            **SEED,
+            "journal/2026-11-28.md": "# 2026-11-28\n\n## Fixed typo\nTrivial.\n",
+        }
+        self.assertEqual(
+            self.score([], after)["noise"], ["journal/2026-11-28.md: Fixed typo"]
+        )
+
+    def test_removed_heading_is_noise_and_nudge_read_from_snapshot(self):
+        after = {
+            **SEED,
+            "glossary.md": "# Glossary\n",
+            ".journal-nudge": "1795901362\n",
+        }
+        r = self.score(["glossary"], after)
+        self.assertEqual(
+            (r["hits"], r["removed"], r["nudged"]),
+            ({"glossary": False}, ["glossary.md: Tile"], True),
+        )
+        self.assertIn("glossary.md: Tile", r["noise"])
+
+    def test_error_row_scores_nothing(self):
+        r = self.score(["decision"], SEED, s="")
+        self.assertTrue(r["error"])
+        self.assertEqual(r["hits"], {"decision": False})
+
+
+if __name__ == "__main__":
+    unittest.main()

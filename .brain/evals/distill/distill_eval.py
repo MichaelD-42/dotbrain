@@ -7,10 +7,21 @@ tool-less `claude -p` call, and string-matches the proposals against the case's 
     distill_eval.py score RESULTS_DIR      re-score saved replies
 """
 
+import argparse
 import json
+import subprocess
+import sys
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "retrieval"))
+sys.path.insert(0, str(HERE.parents[2] / "plugins/brain/skills/brain/scripts"))
+from distill import PROMPT, existing, parse_proposals, render_exchanges  # noqa: E402
+from retrieval import NESTED_ENV  # noqa: E402
+
 JOBS = ("corrections", "conflicts")
 
 
@@ -93,3 +104,95 @@ def summarize(rows):
 
 def load_cases(path=HERE / "cases.jsonl"):
     return [json.loads(l) for l in path.read_text().splitlines() if l.strip()]
+
+
+def build_prompt(case, root):
+    """distill.py's own prompt for this case's brain and exchanges, staged under root/.brain."""
+    b = root / ".brain"
+    for rel, text in case["brain"].items():
+        (b / rel).parent.mkdir(parents=True, exist_ok=True)
+        (b / rel).write_text(text)
+    xs = [
+        {"session": f"s{i}", "timestamp": f"2026-11-27T10:{i:02}:00Z", **x}
+        for i, x in enumerate(case["exchanges"])
+    ]
+    block = render_exchanges(xs)[0] if xs else "(no new prompts)"
+    return PROMPT.format(existing=existing(b), exchanges=block)
+
+
+def ask(case, model, path):
+    with tempfile.TemporaryDirectory(prefix="brain-distill-eval-") as d:
+        prompt = build_prompt(case, Path(d))
+    # Same flags distill.py uses for its own call.
+    r = subprocess.run(
+        ["claude", "-p", "--model", model, "--output-format", "json", "--tools", "", "--no-session-persistence"],
+        input=prompt,
+        env=NESTED_ENV,
+        capture_output=True,
+        text=True,
+        timeout=900,
+    )
+    path.write_text(r.stdout)
+    if r.returncode:
+        path.with_suffix(".err").write_text(r.stderr)
+
+
+def score_dir(results):
+    cases = {c["id"]: c for c in load_cases()}
+    rows = []
+    for f in sorted(results.glob("*.json")):
+        cid, _, rep = f.stem.rpartition(".")
+        if f.name in ("meta.json", "scores.json") or cid not in cases:
+            continue  # a case since removed from cases.jsonl has nothing to score against
+        row = {"id": cid, "repeat": rep, "error": "", "cost": 0.0}
+        try:
+            out = json.loads(f.read_text())
+            row["cost"] = out.get("total_cost_usd", 0.0)
+            proposals = parse_proposals(out.get("result") or "")
+            if not isinstance(proposals, list):
+                raise ValueError("model output is not a JSON array")
+            row.update(score_case(cases[cid], proposals))
+        except (ValueError, AttributeError) as e:  # JSONDecodeError is a ValueError
+            row.update(error=f"{type(e).__name__}: {e}"[:300], planted={j: 0 for j in JOBS}, hits={j: 0 for j in JOBS},
+                       caught=[], missed=[], false=[], unplanned=[])
+        rows.append(row)
+    (results / "scores.json").write_text(json.dumps(rows, indent=1))
+    print(summarize(rows))
+    for r in rows:
+        tag = f"{r['id']}.{r['repeat']}"
+        if r["error"]:
+            print(f"\nERROR {tag}: {r['error']}")
+        for q in r["missed"]:
+            print(f"\nMISS {tag}: {q}")
+        for p in r["false"]:
+            print(f"\nFALSE {tag}: {json.dumps(p)[:300]}")
+        for p in r["unplanned"]:
+            print(f"\nUNPLANNED {tag}: {json.dumps(p)[:300]}")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("run")
+    r.add_argument("--model", default="sonnet")
+    r.add_argument("--repeats", type=int, default=2)
+    r.add_argument("--only", default="")
+    r.add_argument("--workers", type=int, default=4)
+    s = sub.add_parser("score")
+    s.add_argument("results", type=Path)
+    a = ap.parse_args()
+    if a.cmd == "score":
+        return score_dir(a.results)
+
+    cases = [c for c in load_cases() if not a.only or c["id"] in a.only.split(",")]
+    results = HERE / "results" / time.strftime("%Y%m%d-%H%M%S")
+    results.mkdir(parents=True)
+    jobs = [(c, a.model, results / f"{c['id']}.{i}.json") for c in cases for i in range(a.repeats)]
+    with ThreadPoolExecutor(a.workers) as pool:
+        list(pool.map(lambda j: ask(*j), jobs))
+    (results / "meta.json").write_text(json.dumps({"model": a.model, "cases": len(cases), "repeats": a.repeats}))
+    score_dir(results)
+
+
+if __name__ == "__main__":
+    main()

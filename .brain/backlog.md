@@ -4,7 +4,8 @@
 
 - [ ] Rerun the proactive eval in the trial repo, with tasks that don't mention .brain/; it decides whether the digest hook stays
 - [x] Schedule distill.py weekly for every repo with a .brain/ (done: SessionStart hook on a weekly stamp)
-- [ ] Positive-control eval for distill.py: transcripts with known corrections, scored for recall and for false proposals on approvals
+- [ ] Distill misses decisions the journal shows are obsolete (0/2 in the control eval): add that case to its conflict list, then rerun .brain/evals/distill
+- [x] Positive-control eval for distill.py (corrections 12/12, conflicts 12/14, 0 false proposals; .brain/evals/distill)
 - [x] Proactive eval: give tasks that contradict recorded decisions and check whether each arm flags the conflict unprompted (plugin 12/12, brain 11/12, confounded: tasks here name .brain/)
 - [x] Replace the retrieval eval's regex scoring with a judge like proactive.py's (none arm on brain questions now 0/10, was 4/10)
 - [ ] Rerun the retrieval eval once a real repo's .brain/ has a month of entries; 6 files is too small for search to be hard

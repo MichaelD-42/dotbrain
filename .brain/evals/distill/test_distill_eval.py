@@ -1,6 +1,9 @@
+import contextlib
+import io
 import json
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -108,6 +111,41 @@ class CasesTest(unittest.TestCase):
         self.assertTrue(any(not c["expect"] for c in self.cases))  # clean control
         ids = [c["id"] for c in self.cases]
         self.assertEqual(len(ids), len(set(ids)))
+
+
+class RunnerTest(unittest.TestCase):
+    def test_build_prompt_carries_brain_and_exchanges(self):
+        case = {
+            "brain": {"decisions.md": "# Decisions\n\n## 2026-11-01: keep it", "journal/2026-11-02.md": "# j\n\n## did a thing"},
+            "exchanges": [{"reply": "done", "prompt": "no, use tabs"}],
+        }
+        with tempfile.TemporaryDirectory() as d:
+            p = distill_eval.build_prompt(case, Path(d))
+        for s in ("## 2026-11-01: keep it", "## did a thing", "no, use tabs", "session s0"):
+            self.assertIn(s, p)
+
+    def test_build_prompt_without_exchanges(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = distill_eval.build_prompt({"brain": {"backlog.md": "# Backlog"}, "exchanges": []}, Path(d))
+        self.assertIn("(no new prompts)", p)
+
+    def test_score_dir_scores_saved_replies_and_errors(self):
+        case = distill_eval.load_cases()[0]
+        e = case["expect"][0]
+        good = json.dumps([{"kind": e["kind"], "target": "x", "text": "t", "evidence": e["quote"]}])
+        with tempfile.TemporaryDirectory() as d:
+            r = Path(d)
+            (r / f"{case['id']}.0.json").write_text(json.dumps({"result": f"```json\n{good}\n```", "total_cost_usd": 0.2}))
+            (r / f"{case['id']}.1.json").write_text(json.dumps({"result": "I could not decide.", "total_cost_usd": 0.1}))
+            (r / f"{case['id']}.2.json").write_text("")  # claude -p died before printing
+            (r / "retired-case.0.json").write_text(json.dumps({"result": "[]"}))
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                distill_eval.score_dir(r)
+            rows = json.loads((r / "scores.json").read_text())
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(sum(bool(x["error"]) for x in rows), 2)
+        self.assertEqual([x["hits"] for x in rows if not x["error"]][0]["corrections"], 1)
+        self.assertIn("errors 2", out.getvalue())
 
 
 if __name__ == "__main__":

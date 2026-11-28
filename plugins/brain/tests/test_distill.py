@@ -247,3 +247,51 @@ class AutoDistillTest(unittest.TestCase):
         ctx = json.loads(self.brain("context").stdout)["hookSpecificOutput"]["additionalContext"]
         self.assertIn("Last distill run failed", ctx)
         self.assertIn("boom", ctx)
+
+
+class ConsistencyTest(unittest.TestCase):
+    """distill also asks the model for contradictions inside the brain, so it needs entry bodies."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        b = self.root / ".brain"
+        (b / "journal").mkdir(parents=True)
+        (b / "decisions.md").write_text("# Decisions\n## 2026-11-01: Use X\nBecause X is small.\n")
+        (b / "glossary.md").write_text("# Glossary\n## Digest\nThe injected summary.\n")
+        (b / "backlog.md").write_text("# Backlog\n- [ ] open item\n- [x] done item\n")
+        for day in ("2026-11-01", "2026-11-27", "2026-11-28"):
+            (b / "journal" / f"{day}.md").write_text(f"# {day}\n## entry {day}\n")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_existing_carries_bodies_backlog_and_recent_journal(self):
+        ctx = distill.existing(self.root / ".brain")
+        for s in ("Because X is small.", "The injected summary.", "- [x] done item", "- [ ] open item",
+                  "entry 2026-11-28", "entry 2026-11-27"):
+            self.assertIn(s, ctx)
+        self.assertNotIn("entry 2026-11-01", ctx)
+
+    def test_prompt_asks_for_conflicts(self):
+        self.assertIn('"conflict"', distill.PROMPT)
+
+    def test_runs_without_new_prompts(self):
+        home = self.root / "home"
+        (home / ".claude/projects").mkdir(parents=True)
+        r = subprocess.run([sys.executable, str(SCRIPTS / "distill.py"), "--dry-run"], capture_output=True, text=True,
+                           env={**os.environ, "CLAUDE_PROJECT_DIR": str(self.root), "HOME": str(home)})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("(no new prompts", r.stdout)
+        self.assertIn("Because X is small.", r.stdout)
+
+
+class RenderTest(unittest.TestCase):
+    def test_conflict_without_session_has_no_source_line(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = distill.write_proposals(Path(d), [
+                {"kind": "conflict", "target": "decisions.md", "text": "Superseded by x",
+                 "evidence": "a vs b", "session": "", "timestamp": ""}], "2026-11-28")
+            body = path.read_text()
+            self.assertIn("> a vs b", body)
+            self.assertNotIn("— session", body)

@@ -1,7 +1,7 @@
 [project]
 name = "dotbrain"
 version = "0.1.0"
-description = "dotbrain marketplace: brain and recording-decisions plugins (runtime is stdlib-only)"
+description = "dotbrain marketplace: the brain plugin (runtime is stdlib-only)"
 requires-python = ">=3.12"
 dependencies = []
 
@@ -12,4 +12,4 @@ dev = ["pytest>=9"]
 package = false
 
 [tool.pytest.ini_options]
-testpaths = ["plugins/brain/tests", "plugins/recording-decisions/tests", ".brain/evals/retrieval", ".brain/evals/proactive"]
+testpaths = ["plugins/brain/tests", ".brain/evals/retrieval", ".brain/evals/proactive"]

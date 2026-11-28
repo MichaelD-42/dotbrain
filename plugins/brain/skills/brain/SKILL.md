@@ -16,8 +16,7 @@ allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/brain.py *)
 |------|-----------|--------|
 | `glossary.md` | A project term, acronym or overloaded word comes up that a newcomer would misread | `## Term`, then one to three sentences. Alphabetical. |
 | `backlog.md` | Work is deferred, a follow-up is spotted, or the user says "later" | `- [ ] item` at the top; tick `- [x]` when done, don't delete |
-| `decisions.md` | A choice is made that someone would otherwise relitigate, but it fails the ADR bar | Append `## YYYY-MM-DD: choice`, then why and what lost, one paragraph |
-| `adr/` | A decision passes the ADR bar | Use the recording-decisions skill; `.adr-dir` already points here |
+| `decisions.md` | A choice is made that someone would otherwise relitigate: costly to reverse, or a real choice between alternatives | Append `## YYYY-MM-DD: choice`, then why and what lost. A big decision gets more paragraphs, not a separate file |
 | `journal/YYYY-MM-DD.md` | Before ending a session that changed something, found something, or hit a dead end | `# YYYY-MM-DD` once, then `## topic` per entry: what happened, what was learned, what's next |
 | `plans/`, `specs/` | superpowers writes plans and specs here instead of `docs/superpowers/` | superpowers' own format |
 | `scripts/` | A helper is worth keeping for this repo | Executable, one-line docstring on what it does |
@@ -35,7 +34,7 @@ They are the project's quality bar, built up from feedback so it doesn't have to
 
 ## Proposals from past sessions
 
-`scripts/distill.py` reads the last week's session transcripts for this repo, finds the user's corrections, preferences and quality bars, and drafts additions to `.brain/proposals/<date>.md`. It never edits the brain itself. Run it outside the sandbox (the nested `claude` needs credentials); `--dry-run` shows the prompt without calling the model.
+`scripts/distill.py` reads the last week's session transcripts for this repo, finds the user's corrections, preferences and quality bars, and checks the brain for contradictions: decisions that conflict without a `Superseded by` line, backlog items that are done or obsolete, terms defined two ways. It drafts both kinds into `.brain/proposals/<date>.md`. It never edits the brain itself. Run it outside the sandbox (the nested `claude` needs credentials); `--dry-run` shows the prompt without calling the model.
 
 When the digest lists a pending proposals file, go through it with the user before other work: apply the accepted ones to their targets, put `user-memory` ones in Claude's user memory, and delete the file. Don't apply proposals unreviewed, because a misread correction becomes a standing rule.
 
@@ -45,5 +44,6 @@ The SessionStart digest shows `## ` headings, open backlog lines and glossary te
 
 - Record the conclusion and its reason, not the transcript. If git log or the code already says it, don't repeat it.
 - Correct wrong entries in place. A journal entry is history and stays; a glossary entry or open backlog item is current state and gets fixed.
+- Decisions are append-only. To change one, append the new decision, say which one it replaces, and add `Superseded by YYYY-MM-DD: <new heading>` under the old heading. Never rewrite an old decision's reasoning.
 - Personal or cross-project preferences go in Claude's user memory, not `.brain/`. `.brain/` is about this project and is committed with it.
 - Dates are absolute (`2026-11-28`), never "yesterday" or "last week".

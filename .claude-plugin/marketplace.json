@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "dotbrain",
-  "description": "A project's durable memory in .brain/, and the decision records that go with it.",
+  "description": "A project's durable memory in .brain/ for Claude Code.",
   "owner": {
     "name": "Michael Dold",
     "url": "https://github.com/MichaelD-42"
@@ -11,12 +11,6 @@
       "name": "brain",
       "source": "./plugins/brain",
       "description": "Keeps glossary, journal, backlog, decisions, rubrics, evals and superpowers plans in .brain/; injects a digest at session start and drafts additions from your corrections.",
-      "category": "productivity"
-    },
-    {
-      "name": "recording-decisions",
-      "source": "./plugins/recording-decisions",
-      "description": "Architecture Decision Records: when a decision warrants one, MADR 4.0 templates, lifecycle, and hooks that keep decided ADRs immutable.",
       "category": "productivity"
     }
   ]

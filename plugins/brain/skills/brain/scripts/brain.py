@@ -12,13 +12,13 @@ SEED = {
     ".gitignore": "# Machine-local: distill job state, and proposals drafted from one person's transcripts.\n.distill-*\nproposals/\n",
     "glossary.md": "# Glossary\n\n<!-- One `## Term` heading per entry, definition below it. Alphabetical. -->\n",
     "backlog.md": "# Backlog\n\n<!-- `- [ ] item` open, `- [x] item` done. Newest open items at the top. -->\n",
-    "decisions.md": "# Decisions\n\n<!-- Append `## YYYY-MM-DD: choice`, then why and what lost. ADR-worthy ones go in adr/. -->\n",
+    "decisions.md": "# Decisions\n\n<!-- Append `## YYYY-MM-DD: choice`, then why and what lost. Append-only: to change one, add a new entry and a `Superseded by` line to the old. -->\n",
 }
-DIRS = ("journal", "adr", "plans", "specs", "scripts", "rubrics", "evals")
+DIRS = ("journal", "plans", "specs", "scripts", "rubrics", "evals")
 
 GUIDE = """\
 This repo keeps its project knowledge in `.brain/`: glossary.md, backlog.md, decisions.md, \
-journal/YYYY-MM-DD.md, adr/, plans/, specs/, scripts/, rubrics/, evals/.
+journal/YYYY-MM-DD.md, plans/, specs/, scripts/, rubrics/, evals/.
 - Before calling work done, check it against any `.brain/rubrics/` file for that kind of artifact, \
 and run any `.brain/evals/` suite that covers what you changed.
 - Before asking about a term, a past choice or earlier work, search it: `rg --hidden <pattern> .brain` \
@@ -30,7 +30,7 @@ docs/superpowers default.
 DISTILL_EVERY = timedelta(days=7)
 
 # Caps keep the always-on context small; the rest is one grep away.
-CAPS = {"backlog": 10, "journal_days": 2, "decisions": 5, "adr": 10, "glossary": 60}
+CAPS = {"backlog": 10, "journal_days": 2, "decisions": 5, "glossary": 60}
 
 
 def lines(path):
@@ -53,13 +53,6 @@ def init(root):
     for name, text in SEED.items():
         if not (b / name).exists():
             (b / name).write_text(text)
-    marker = root / ".adr-dir"  # tells recording-decisions where ADRs live
-    if not marker.exists():
-        marker.write_text(".brain/adr\n")
-    elif marker.read_text().strip() != ".brain/adr":
-        print(
-            f".adr-dir already points to {marker.read_text().strip()}; left unchanged"
-        )
     print(f"brain ready at {b}")
 
 
@@ -89,12 +82,6 @@ def digest(b):
             sections.append((f"Journal {day.stem}", h))
     if d := headings(b / "decisions.md"):
         sections.append(("Recent decisions", d[-CAPS["decisions"] :]))
-    adrs = [
-        f"{p.name[:4]} {next(iter(headings(p, '# ')), p.stem)}"
-        for p in sorted((b / "adr").glob("[0-9][0-9][0-9][0-9]-*.md"))
-    ]
-    if adrs:
-        sections.append(("ADRs", adrs[-CAPS["adr"] :]))
     # Listed in full: they only help if a session knows they exist.
     rubrics = [
         f"rubrics/{p.name}: {next(iter(headings(p, '# ')), p.stem)}"

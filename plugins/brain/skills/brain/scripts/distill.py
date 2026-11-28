@@ -27,28 +27,37 @@ MAX_CHARS = 150_000
 
 PROMPT = """\
 You maintain a software project's `.brain/` directory: durable project knowledge that a fresh \
-Claude session reads. Below are exchanges from recent sessions in this project. Each shows the \
-end of Claude's reply and the user's next message.
+Claude session reads. You have two jobs.
 
-Find messages where the user corrected, redirected or overrode Claude, or stated a standing \
-preference or quality bar. Propose one addition for each that will matter again beyond that one task:
-- rubric: a criterion for a kind of output (report, ADR, code change, eval, docs). Target \
+1. Below are exchanges from recent sessions in this project. Each shows the end of Claude's reply and \
+the user's next message. Find messages where the user corrected, redirected or overrode Claude, or \
+stated a standing preference or quality bar, and propose one addition for each that will matter again \
+beyond that one task:
+- rubric: a criterion for a kind of output (report, code change, eval, docs). Target \
 `rubrics/<artifact>.md`. Text is one `- [ ] criterion` line, checkable by reading the output; \
 if you cannot say what a failure looks like, skip it.
 - glossary: a term the user uses with a project-specific meaning. Target `glossary.md`. Text is \
 `## Term` and one or two sentences.
 - decision: a choice the user made, with why. Target `decisions.md`. Text is `## YYYY-MM-DD: choice` \
-and one paragraph.
+and one paragraph. If it replaces an existing decision, say so, and add a conflict proposal for the old one.
 - backlog: work the user deferred. Target `backlog.md`. Text is one `- [ ] item` line.
 - user-memory: a preference about how Claude works in general (tone, formatting, workflow), \
 not about this project. Target `user-memory`. Listed so it is not lost; it does not belong in `.brain/`.
-
 Skip one-off task instructions, approvals ("commit it", "go ahead"), plain questions, and anything \
-the existing brain below already says. An empty result is normal.
+the existing brain already says.
 
-Return only a JSON array, no prose: \
-[{{"kind": ..., "target": ..., "text": ..., "evidence": "<the user's words, quoted exactly>", \
-"session": ..., "timestamp": ...}}]
+2. Check the existing brain itself for consistency and propose kind "conflict" for each problem:
+- two decisions that contradict each other where the older has no `Superseded by` line;
+- an open backlog item that the decisions or journal show is done, dropped or no longer applies;
+- a glossary term defined twice, or used elsewhere against its definition;
+- a rubric criterion that contradicts a decision or another criterion.
+Target the file to change. Text is the exact edit: for a replaced decision, the line \
+`Superseded by YYYY-MM-DD: <new heading>` to add under the old heading; for a stale backlog item, the \
+ticked or removed line; otherwise the corrected entry. Evidence quotes both conflicting entries.
+
+An empty result is normal for both jobs. Return only a JSON array, no prose: \
+[{{"kind": ..., "target": ..., "text": ..., "evidence": "<exact quote>", "session": ..., "timestamp": ...}}] \
+(session and timestamp are empty for conflicts).
 
 ## Existing brain
 
@@ -113,18 +122,18 @@ def exchanges(projects, root, since):
 
 
 def existing(b):
-    parts = []
-    for p in sorted((b / "rubrics").glob("*.md")) + sorted(
+    """Full text, not headings: spotting a contradiction needs the entries' bodies."""
+    files = [b / "decisions.md", b / "glossary.md", b / "backlog.md"]
+    files += sorted((b / "journal").glob("*.md"))[
+        -2:
+    ]  # recent work shows which backlog items are done
+    files += sorted((b / "rubrics").glob("*.md")) + sorted(
         (b / "proposals").glob("*.md")
-    ):
-        parts.append(f"### {p.relative_to(b)}\n{p.read_text()}")
-    parts.append("### glossary terms\n" + ", ".join(headings(b / "glossary.md")))
-    parts.append("### decisions\n" + "\n".join(headings(b / "decisions.md")))
-    parts.append(
-        "### open backlog\n"
-        + "\n".join(l for l in lines(b / "backlog.md") if l.startswith("- [ ]"))
     )
-    return "\n\n".join(parts)
+    # shortcut: whole files fit while the brain is small; batch by file if the prompt outgrows MAX_CHARS.
+    return "\n\n".join(
+        f"### {p.relative_to(b)}\n{p.read_text()}" for p in files if p.is_file()
+    )
 
 
 def render_exchanges(xs):
@@ -168,8 +177,9 @@ def write_proposals(root, proposals, date):
             p["text"].strip(),
             "",
             f"> {p['evidence'].strip()}",
-            f"— session {p.get('session', '?')}, {p.get('timestamp', '?')}",
         ]
+        if p.get("session"):  # conflicts come from the brain itself, not a session
+            out.append(f"— session {p['session']}, {p.get('timestamp', '?')}")
     path.write_text("\n".join(out) + "\n")
     return path
 
@@ -177,7 +187,10 @@ def write_proposals(root, proposals, date):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--days", type=int, default=7)
-    ap.add_argument("--since", help="ISO timestamp; overrides --days (the SessionStart hook passes the last stamp)")
+    ap.add_argument(
+        "--since",
+        help="ISO timestamp; overrides --days (the SessionStart hook passes the last stamp)",
+    )
     ap.add_argument("--model", default="sonnet")
     ap.add_argument(
         "--dry-run",
@@ -190,11 +203,18 @@ def main():
     root = Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()).resolve()
     if not (root / ".brain").is_dir():
         sys.exit(f"no .brain/ in {root}")
-    since = datetime.fromisoformat(a.since) if a.since else datetime.now(timezone.utc) - timedelta(days=a.days)
+    since = (
+        datetime.fromisoformat(a.since)
+        if a.since
+        else datetime.now(timezone.utc) - timedelta(days=a.days)
+    )
     xs = list(exchanges(a.projects, root, since))
-    if not xs:
-        return f"no prompts in {root} since {since:%Y-%m-%d %H:%M}"
-    block, dropped = render_exchanges(xs)
+    # No new prompts still leaves the consistency check worth running.
+    block, dropped = (
+        render_exchanges(xs)
+        if xs
+        else (f"(no new prompts since {since:%Y-%m-%d %H:%M})", 0)
+    )
     prompt = PROMPT.format(existing=existing(root / ".brain"), exchanges=block)
     note = f"{len(xs)} prompts" + (
         f", {dropped} oldest dropped for size" if dropped else ""

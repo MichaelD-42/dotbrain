@@ -1,8 +1,8 @@
 # dotbrain
 
-Two Claude Code plugins that give each repository a durable memory in `.brain/`, so a fresh session starts out knowing what earlier sessions decided, learned and deferred.
+A Claude Code plugin that gives each repository a durable memory in `.brain/`, so a fresh session starts out knowing what earlier sessions decided, learned and deferred.
 
-`brain` keeps the project's glossary, journal, backlog, decisions, rubrics, evals and superpowers plans in `.brain/`, committed with the code. At session start it injects a short digest: the open backlog, recent journal headings, recent decisions, ADR titles, rubrics, evals and glossary terms. Once a week it reads your recent sessions in that repo and drafts additions from the corrections you made, which you review before anything is written. `recording-decisions` handles the decisions that deserve a full Architecture Decision Record: when to write one, MADR 4.0 templates, the accept/supersede lifecycle, and hooks that keep decided ADRs from being edited.
+`brain` keeps the project's glossary, journal, backlog, decisions, rubrics, evals and superpowers plans in `.brain/`, committed with the code. At session start it injects a short digest: the open backlog, recent journal headings, recent decisions, rubrics, evals and glossary terms. Once a week it reads your recent sessions in that repo, drafts additions from the corrections you made, and flags entries in the brain that contradict each other. You review all of it before anything is written.
 
 ## Install
 
@@ -11,7 +11,6 @@ In a Claude Code session:
 ```
 /plugin marketplace add MichaelD-42/dotbrain
 /plugin install brain@dotbrain
-/plugin install recording-decisions@dotbrain
 ```
 
 From a shell:
@@ -19,12 +18,11 @@ From a shell:
 ```bash
 claude plugin marketplace add MichaelD-42/dotbrain
 claude plugin install brain@dotbrain                   # --scope user|project|local
-claude plugin install recording-decisions@dotbrain
 claude plugin marketplace update dotbrain               # later: fetch new versions
 claude plugin update brain@dotbrain --scope user        # ...and install them
 ```
 
-The repository is private, so `marketplace add` needs git access to it on that machine. Changes load on the next restart. Both plugins are stdlib-only Python 3.12+ and need no setup.
+The repository is private, so `marketplace add` needs git access to it on that machine. Changes load on the next restart. The plugin is stdlib-only Python 3.12+ and needs no setup.
 
 ## Use
 
@@ -34,9 +32,8 @@ In a repository, ask Claude to set up `.brain/` (the brain skill runs `brain.py 
 |---|---|
 | `glossary.md` | project terms a newcomer would misread, `## Term` each |
 | `backlog.md` | deferred work as `- [ ]` lines |
-| `decisions.md` | choices that would otherwise be relitigated, with why and what lost |
+| `decisions.md` | choices that would otherwise be relitigated, with why and what lost; append-only, a replaced decision gets a `Superseded by` line |
 | `journal/YYYY-MM-DD.md` | what happened, what was learned, what's next |
-| `adr/` | full ADRs, written through recording-decisions (`.adr-dir` points it here) |
 | `plans/`, `specs/` | superpowers plans and specs, instead of `docs/superpowers/` |
 | `rubrics/` | the project's quality bar per kind of output, one checkable criterion per line |
 | `evals/` | rerunnable checks of output quality or agent behaviour, each with a `README.md` |
@@ -52,7 +49,7 @@ When the digest lists a pending proposals file, go through it with Claude: accep
 
 The same hook checks `.brain/.distill-stamp`. If the stamp is missing or a week old, the hook updates it and starts `distill.py` in the background. Distill reads `~/.claude/projects/*/*.jsonl` and keeps only your own prompts made inside this repo, deduplicated across forked sessions. It pairs each prompt with the end of the reply it answered and asks a tool-less `claude -p` which ones were corrections, preferences or quality bars worth keeping. The answers go to `.brain/proposals/<date>.md`, and the next session's digest lists that file. Only repos you open get distilled, and each run covers everything since the previous stamp. The stamp, log, status and proposals are machine-local and gitignored. A failed run shows up in the digest.
 
-`recording-decisions`' hooks are in the plugin's `hooks.json`, so they are active whether or not its skill has loaded. Before an edit to a decided ADR, the hook blocks body changes and points to `adr.py supersede`. After an edit, it validates the ADR directory.
+Distill also checks the brain itself: decisions that contradict each other without a `Superseded by` line, open backlog items that the decisions or journal show are done or obsolete, a term defined two ways, a rubric that contradicts a decision. Each problem becomes a `conflict` proposal with the exact edit that fixes it. This is the only enforcement there is. Nothing blocks rewriting an old decision; git history and the weekly check catch it.
 
 ## Results
 
@@ -65,8 +62,8 @@ The proactive eval gave sessions tasks that contradict a recorded decision and a
 ## Developing
 
 ```bash
-uv run pytest                                     # all suites: both plugins and the evals' own tests
-claude --plugin-dir plugins/brain --plugin-dir plugins/recording-decisions
+uv run pytest                                     # the plugin's tests and the evals' own tests
+claude --plugin-dir plugins/brain
 ```
 
 An installed plugin is a copy in `~/.claude/plugins/cache/`, so edits here reach a session only through `--plugin-dir` or a marketplace update. The evals start nested `claude` sessions and need your credentials, so run them outside Claude Code's sandbox. Each eval's README has its command and cost.

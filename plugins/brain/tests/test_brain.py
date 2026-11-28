@@ -41,23 +41,22 @@ class BrainCase(unittest.TestCase):
 
 
 class InitTest(BrainCase):
-    def test_creates_layout_and_adr_marker(self):
+    def test_creates_layout(self):
         self.assertEqual(run(self.root, "init").returncode, 0)
         b = self.root / ".brain"
         for f in ("glossary.md", "backlog.md", "decisions.md"):
             self.assertTrue((b / f).is_file(), f)
-        for d in ("journal", "adr", "plans", "specs", "scripts", "rubrics", "evals"):
+        for d in ("journal", "plans", "specs", "scripts", "rubrics", "evals"):
             self.assertTrue((b / d / ".gitkeep").is_file(), d)
-        self.assertEqual((self.root / ".adr-dir").read_text().strip(), ".brain/adr")
+        # decisions.md is the only decision log: no ADR directory, no marker for an ADR tool
+        self.assertFalse((b / "adr").exists())
+        self.assertFalse((self.root / ".adr-dir").exists())
 
     def test_rerun_keeps_existing_content(self):
         self.write(".brain/backlog.md", "- [ ] mine\n")
-        self.write(".adr-dir", "docs/adr\n")
         r = run(self.root, "init")
         self.assertEqual(r.returncode, 0)
         self.assertEqual((self.root / ".brain/backlog.md").read_text(), "- [ ] mine\n")
-        self.assertEqual((self.root / ".adr-dir").read_text(), "docs/adr\n")
-        self.assertIn("docs/adr", r.stdout)
 
 
 class ContextTest(BrainCase):
@@ -76,7 +75,6 @@ class ContextTest(BrainCase):
         self.write(".brain/journal/2026-11-01.md", "# 2026-11-01\n## ancient\n")
         self.write(".brain/journal/2026-11-27.md", "# 2026-11-27\n## yesterday\n")
         self.write(".brain/journal/2026-11-28.md", "# 2026-11-28\n## today\n")
-        self.write(".brain/adr/0001-use-grep.md", "# Use grep over vectors\n")
         self.write(
             ".brain/rubrics/report.md", "# Report: leads with the answer\n- [ ] x\n"
         )
@@ -92,7 +90,6 @@ class ContextTest(BrainCase):
             "2026-11-28: new",
             "today",
             "yesterday",
-            "0001 Use grep over vectors",
             "rubrics/report.md: Report: leads with the answer",
             "evals/retrieval: Retrieval: run.py run, then score",
             ".brain/rubrics/",

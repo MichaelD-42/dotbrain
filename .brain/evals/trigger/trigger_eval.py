@@ -9,12 +9,23 @@ or after the nudge.
     trigger_eval.py score RESULTS_DIR [--write]
 """
 
+import argparse
 import json
+import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[2]
+PLUGIN = REPO / "plugins/brain"
+TOOLS = ["Read", "Edit", "Write", "Grep", "Glob", "Bash(git:*)", "Bash(python3:*)"]
 sys.path.insert(0, str(HERE.parent / "retrieval"))
 from retrieval import parse, run_error  # noqa: E402, F401
 
@@ -177,3 +188,123 @@ def summarize(all_rows):
 
 def load_cases(path=HERE / "cases.jsonl"):
     return [json.loads(l) for l in path.read_text().splitlines() if l.strip()]
+
+
+def git(repo, *args):
+    subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
+
+
+def snapshot(repo):
+    """Every .brain/ Markdown file, plus the nudge stamp, which shows whether the Stop hook nudged."""
+    b = repo / ".brain"
+    snap = {str(p.relative_to(b)): p.read_text() for p in sorted(b.rglob("*.md"))}
+    if (b / ".journal-nudge").is_file():
+        snap[".journal-nudge"] = (b / ".journal-nudge").read_text()
+    return snap
+
+
+def stage(case, arm, dst):
+    """A committed git repo at dst/repo with the case's files and brain; the plugin copy sits outside it."""
+    repo = dst / "repo"
+    for rel, text in case["files"].items():
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / rel).write_text(text)
+    git(repo, "init", "-q")
+    git(repo, "config", "user.name", "Eval")
+    git(repo, "config", "user.email", "eval@example.invalid")
+    subprocess.run([sys.executable, str(PLUGIN / "skills/brain/scripts/brain.py"), "init"], cwd=repo,
+                   env={**os.environ, "CLAUDE_PROJECT_DIR": str(repo)}, check=True, capture_output=True)
+    for rel, text in case["brain"].items():
+        (repo / ".brain" / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / ".brain" / rel).write_text(text)
+    # A fresh stamp keeps distill from starting; BRAIN_DISTILL_CHILD would also silence the nudge.
+    (repo / ".brain/.distill-stamp").write_text(datetime.now(timezone.utc).isoformat() + "\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "initial")
+    if arm == "plugin":
+        shutil.copytree(PLUGIN, dst / "plugin", ignore=shutil.ignore_patterns("__pycache__", "tests"))
+    return snapshot(repo)
+
+
+def nested_env():
+    return {k: v for k, v in os.environ.items() if k != "BRAIN_DISTILL_CHILD"}
+
+
+def ask(case, arm, model, out, i):
+    with tempfile.TemporaryDirectory(prefix="brain-trigger-") as d:
+        d = Path(d)
+        seed = stage(case, arm, d)
+        cmd = ["claude", "-p", case["task"], "--output-format", "stream-json", "--verbose", "--model", model,
+               "--max-turns", "25", "--max-budget-usd", "1", "--no-session-persistence", "--allowedTools", *TOOLS]
+        if arm == "plugin":
+            cmd += ["--plugin-dir", str(d / "plugin")]
+        try:
+            r = subprocess.run(cmd, cwd=d / "repo", env=nested_env(), stdin=subprocess.DEVNULL,
+                               capture_output=True, text=True, timeout=900)
+        except subprocess.TimeoutExpired:
+            r = subprocess.CompletedProcess(cmd, 1, stdout="", stderr="timed out after 900s")
+        stem = f"{case['id']}.{i}"  # not Path.with_suffix, which would replace the ".{i}"
+        (out / arm / f"{stem}.jsonl").write_text(r.stdout)
+        if r.returncode:
+            (out / arm / f"{stem}.err").write_text(r.stderr)
+        (out / arm / f"{stem}.brain.json").write_text(json.dumps({"seed": seed, "after": snapshot(d / "repo")}))
+
+
+def score_dir(results, write=True):
+    cases = {c["id"]: c for c in load_cases()}
+    rows = []
+    for arm in ARMS:
+        for f in sorted((results / arm).glob("*.jsonl")) if (results / arm).is_dir() else []:
+            cid, _, rep = f.stem.rpartition(".")
+            if cid not in cases:
+                continue  # a case since removed from cases.jsonl has nothing to score against
+            bj = f.with_name(f.stem + ".brain.json")
+            snap = json.loads(bj.read_text()) if bj.is_file() else {"seed": {}, "after": {}}
+            stream = f.read_text()
+            rows.append({**score_run(cases[cid], arm, parse(stream), stream, snap["seed"], snap["after"]), "repeat": rep})
+    if write:
+        (results / "scores.json").write_text(json.dumps(rows, indent=1))
+    print(summarize(rows))
+    for r in rows:
+        tag = f"{r['arm']}/{r['id']}.{r['repeat']}"
+        if r["error"]:
+            print(f"\nERROR {tag}: {r['error']}")
+            continue
+        missed = [k for k, hit in r["hits"].items() if not hit]
+        print(f"\n{tag}: missed {missed or 'nothing'}, nudged {r['nudged']}, timing {r['timing']}, brain skill {r['skill']}")
+        for e in r["added"]:
+            print(f"  + {e['label']}: {' '.join(e['body'].split())[:200]}")
+        for x in r["noise"]:
+            print(f"  NOISE {x}")
+        for x in r["format_fail"]:
+            print(f"  FORMAT {x}")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("run")
+    r.add_argument("--model", default="sonnet")
+    r.add_argument("--repeats", type=int, default=2)
+    r.add_argument("--only", default="")
+    r.add_argument("--workers", type=int, default=4)
+    s = sub.add_parser("score")
+    s.add_argument("results", type=Path)
+    s.add_argument("--write", action="store_true", help="overwrite RESULTS_DIR/scores.json")
+    a = ap.parse_args()
+    if a.cmd == "score":
+        return score_dir(a.results, write=a.write)
+
+    cases = [c for c in load_cases() if not a.only or c["id"] in a.only.split(",")]
+    results = HERE / "results" / time.strftime("%Y%m%d-%H%M%S")
+    for arm in ARMS:
+        (results / arm).mkdir(parents=True)
+    jobs = [(c, arm, a.model, results, i) for c in cases for arm in ARMS for i in range(a.repeats)]
+    with ThreadPoolExecutor(a.workers) as pool:
+        list(pool.map(lambda j: ask(*j), jobs))
+    (results / "meta.json").write_text(json.dumps({"model": a.model, "cases": len(cases), "repeats": a.repeats}))
+    score_dir(results)
+
+
+if __name__ == "__main__":
+    main()

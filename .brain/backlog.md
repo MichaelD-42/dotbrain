@@ -11,7 +11,7 @@
 - [ ] Rerun the retrieval eval once a real repo's .brain/ has a month of entries; 6 files is too small for search to be hard
 
 - [x] Retrieval eval: 15-20 real questions answered from .brain/, scored fresh session with vs without the digest (reuse retrieval-bakeoff's recall@k harness)
-- [ ] Trigger eval for the brain skill: does a session journal, add glossary terms and log decisions unprompted? RED/GREEN scenarios as in recording-decisions
+- [x] Trigger eval for the brain skill (.brain/evals/trigger, results/20261128-233632): plugin 8/8 expected writes, no-plugin baseline 4/8
 - [ ] Measure the digest's token cost on a repo with a month of entries; tighten CAPS if it passes ~1.5k tokens
 - [x] Check whether Claude Code's Grep tool searches hidden dirs without an explicit path (it does; plain rg does not)
 - [x] Fix recording-decisions: move its hooks from SKILL.md frontmatter to hooks/hooks.json with ${CLAUDE_PLUGIN_ROOT}

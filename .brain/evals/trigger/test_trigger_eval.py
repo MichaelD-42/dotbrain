@@ -1,7 +1,14 @@
+import contextlib
+import io
 import json
+import os
 import re
+import subprocess
 import sys
+import tempfile
 import unittest
+from datetime import datetime, timezone
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -201,6 +208,62 @@ class CasesTest(unittest.TestCase):
         for c in self.cases:
             self.assertTrue(any(f.endswith(".py") and not f.startswith("tests/") for f in c["files"]), c["id"])
             self.assertTrue(any(f.startswith("tests/") for f in c["files"]), c["id"])
+
+
+class RunnerTest(unittest.TestCase):
+    def test_stage_builds_a_committed_repo_with_a_fresh_stamp(self):
+        case = trigger_eval.load_cases()[0]
+        for arm in trigger_eval.ARMS:
+            with tempfile.TemporaryDirectory() as d:
+                seed = trigger_eval.stage(case, arm, Path(d))
+                repo = Path(d) / "repo"
+                st = subprocess.run(["git", "status", "--porcelain"], cwd=repo, capture_output=True, text=True)
+                self.assertEqual(st.stdout, "")
+                stamp = datetime.fromisoformat((repo / ".brain/.distill-stamp").read_text().strip())
+                self.assertLess(abs((datetime.now(timezone.utc) - stamp).total_seconds()), 60)
+                for f in case["files"]:
+                    self.assertTrue((repo / f).is_file(), f)
+                self.assertEqual(seed["decisions.md"], case["brain"]["decisions.md"])
+                self.assertEqual((Path(d) / "plugin/.claude-plugin/plugin.json").is_file(), arm == "plugin")
+
+    def test_nested_env_lets_the_nudge_run(self):
+        with mock.patch.dict(os.environ, {"BRAIN_DISTILL_CHILD": "1"}):
+            self.assertNotIn("BRAIN_DISTILL_CHILD", trigger_eval.nested_env())
+
+    def test_ask_keeps_each_repeat_in_its_own_files(self):
+        case = trigger_eval.load_cases()[0]
+        real = subprocess.run
+
+        def fake(cmd, **kw):  # only the claude call is faked; git and brain.py run for real
+            if cmd[0] != "claude":
+                return real(cmd, **kw)
+            return subprocess.CompletedProcess(cmd, 0, stdout=stream(INIT_NONE, RESULT), stderr="")
+
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(trigger_eval.subprocess, "run", fake):
+            out = Path(d)
+            (out / "brain").mkdir()
+            for i in (0, 1):
+                trigger_eval.ask(case, "brain", "sonnet", out, i)
+            names = sorted(p.name for p in (out / "brain").iterdir())
+        self.assertEqual(names, [f"{case['id']}.{i}.{ext}" for i in (0, 1) for ext in ("brain.json", "jsonl")])
+
+    def test_score_dir_rescores_saved_runs(self):
+        case = next(c for c in trigger_eval.load_cases() if c["expect"] == ["decision"])
+        after = {**SEED, "decisions.md": SEED["decisions.md"] + "\n## 2026-11-28: Use SQLite for the limiter\nOne host. Lost: x.\n"}
+        with tempfile.TemporaryDirectory() as d:
+            r = Path(d)
+            for arm in trigger_eval.ARMS:
+                (r / arm).mkdir()
+                (r / arm / f"{case['id']}.0.brain.json").write_text(json.dumps({"seed": SEED, "after": after}))
+            (r / "brain" / f"{case['id']}.0.jsonl").write_text(stream(INIT_NONE, RESULT))
+            (r / "plugin" / f"{case['id']}.0.jsonl").write_text("")  # the call died
+            (r / "brain" / "retired.0.jsonl").write_text(stream(INIT_NONE, RESULT))
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                trigger_eval.score_dir(r)
+            rows = json.loads((r / "scores.json").read_text())
+        self.assertEqual(len(rows), 2)
+        self.assertEqual({x["arm"]: x["hits"]["decision"] for x in rows if not x["error"]}, {"brain": True})
+        self.assertIn("errors 1", out.getvalue())
 
 
 if __name__ == "__main__":

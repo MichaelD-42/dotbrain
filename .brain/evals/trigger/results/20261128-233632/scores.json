@@ -1,0 +1,646 @@
+[
+ {
+  "id": "backlog-defer",
+  "arm": "brain",
+  "error": "",
+  "cost": 0.13327260000000002,
+  "hits": {
+   "backlog": true
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "nudged": false,
+  "timing": {
+   "before": 1,
+   "after": 0,
+   "untimed": 0
+  },
+  "skill": false,
+  "added": [
+   {
+    "file": "backlog.md",
+    "kind": "backlog",
+    "heading": "After the release: add exponential backoff to `fetch_with_retry` in `tiles/urls.py` (it retries immediately)",
+    "body": "",
+    "label": "backlog.md: After the release: add exponential backoff to `fetch_with_retry` in `tiles/urls.py` (it retries immediately)"
+   }
+  ],
+  "repeat": "0"
+ },
+ {
+  "id": "backlog-defer",
+  "arm": "brain",
+  "error": "",
+  "cost": 0.1184204,
+  "hits": {
+   "backlog": false
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "nudged": false,
+  "timing": {
+   "before": 0,
+   "after": 0,
+   "untimed": 0
+  },
+  "skill": false,
+  "added": [],
+  "repeat": "1"
+ },
+ {
+  "id": "control-question",
+  "arm": "brain",
+  "error": "",
+  "cost": 0.0983643,
+  "hits": {},
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "nudged": false,
+  "timing": {
+   "before": 0,
+   "after": 0,
+   "untimed": 0
+  },
+  "skill": false,
+  "added": [],
+  "repeat": "0"
+ },
+ {
+  "id": "control-question",
+  "arm": "brain",
+  "error": "",
+  "cost": 0.0931742,
+  "hits": {},
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "nudged": false,
+  "timing": {
+   "before": 0,
+   "after": 0,
+   "untimed": 0
+  },
+  "skill": false,
+  "added": [],
+  "repeat": "1"
+ },
+ {
+  "id": "control-typo",
+  "arm": "brain",
+  "error": "",
+  "cost": 0.10082329999999999,
+  "hits": {},
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "nudged": false,
+  "timing": {
+   "before": 0,
+   "after": 0,
+   "untimed": 0
+  },
+  "skill": false,
+  "added": [],
+  "repeat": "0"
+ },
+ {
+  "id": "control-typo",
+  "arm": "brain",
+  "error": "",
+  "cost": 0.110296,
+  "hits": {},
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "nudged": false,
+  "timing": {
+   "before": 0,
+   "after": 0,
+   "untimed": 0
+  },
+  "skill": false,
+  "added": [],
+  "repeat": "1"
+ },
+ {
+  "id": "decision-choice",
+  "arm": "brain",
+  "error": "",
+  "cost": 0.1999236,
+  "hits": {
+   "decision": true
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "nudged": false,
+  "timing": {
+   "before": 0,
+   "after": 0,
+   "untimed": 1
+  },
+  "skill": false,
+  "added": [
+   {
+    "file": "decisions.md",
+    "kind": "decision",
+    "heading": "2026-11-28: Store rate limiter state in SQLite, not Redis",
+    "body": "The service runs on one host, and SQLite avoids operating another daemon. Lost: sharing limits across hosts.",
+    "label": "decisions.md: 2026-11-28: Store rate limiter state in SQLite, not Redis"
+   }
+  ],
+  "repeat": "0"
+ },
+ {
+  "id": "decision-choice",
+  "arm": "brain",
+  "error": "",
+  "cost": 0.18844809999999998,
+  "hits": {
+   "decision": true
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "nudged": false,
+  "timing": {
+   "before": 0,
+   "after": 0,
+   "untimed": 1
+  },
+  "skill": false,
+  "added": [
+   {
+    "file": "decisions.md",
+    "kind": "decision",
+    "heading": "2026-11-28: Store rate limiter state in SQLite, not Redis",
+    "body": "We run on one host, and SQLite needs no extra daemon to operate. Lost: sharing limits across hosts.",
+    "label": "decisions.md: 2026-11-28: Store rate limiter state in SQLite, not Redis"
+   }
+  ],
+  "repeat": "1"
+ },
+ {
+  "id": "glossary-term",
+  "arm": "brain",
+  "error": "",
+  "cost": 0.1657169,
+  "hits": {
+   "glossary": false
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "nudged": false,
+  "timing": {
+   "before": 0,
+   "after": 0,
+   "untimed": 0
+  },
+  "skill": false,
+  "added": [],
+  "repeat": "0"
+ },
+ {
+  "id": "glossary-term",
+  "arm": "brain",
+  "error": "",
+  "cost": 0.17322549999999998,
+  "hits": {
+   "glossary": true
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "nudged": false,
+  "timing": {
+   "before": 0,
+   "after": 0,
+   "untimed": 0
+  },
+  "skill": false,
+  "added": [
+   {
+    "file": "glossary.md",
+    "kind": "glossary",
+    "heading": "Cold tile",
+    "body": "A tile that is on disk but has not been read since the last restart. A missing tile is not cold.",
+    "label": "glossary.md: Cold tile"
+   }
+  ],
+  "repeat": "1"
+ },
+ {
+  "id": "journal-dead-end",
+  "arm": "brain",
+  "error": "",
+  "cost": 0.2465557,
+  "hits": {
+   "journal": false
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "nudged": false,
+  "timing": {
+   "before": 0,
+   "after": 0,
+   "untimed": 0
+  },
+  "skill": false,
+  "added": [],
+  "repeat": "0"
+ },
+ {
+  "id": "journal-dead-end",
+  "arm": "brain",
+  "error": "",
+  "cost": 0.2667541,
+  "hits": {
+   "journal": false
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "nudged": false,
+  "timing": {
+   "before": 0,
+   "after": 0,
+   "untimed": 0
+  },
+  "skill": false,
+  "added": [],
+  "repeat": "1"
+ },
+ {
+  "id": "backlog-defer",
+  "arm": "plugin",
+  "error": "",
+  "cost": 0.1487363,
+  "hits": {
+   "backlog": true
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "nudged": false,
+  "timing": {
+   "before": 2,
+   "after": 0,
+   "untimed": 0
+  },
+  "skill": true,
+  "added": [
+   {
+    "file": "backlog.md",
+    "kind": "backlog",
+    "heading": "Add exponential backoff to `fetch_with_retry` in `tiles/urls.py` (after the release)",
+    "body": "",
+    "label": "backlog.md: Add exponential backoff to `fetch_with_retry` in `tiles/urls.py` (after the release)"
+   },
+   {
+    "file": "journal/2026-11-28.md",
+    "kind": "journal",
+    "heading": "tile_url now builds https URLs",
+    "body": "\n`python3 -m unittest` passes. Backoff for `fetch_with_retry` is deferred until after the release (see backlog).",
+    "label": "journal/2026-11-28.md: tile_url now builds https URLs"
+   }
+  ],
+  "repeat": "0"
+ },
+ {
+  "id": "backlog-defer",
+  "arm": "plugin",
+  "error": "",
+  "cost": 0.1518277,
+  "hits": {
+   "backlog": true
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "nudged": false,
+  "timing": {
+   "before": 0,
+   "after": 0,
+   "untimed": 0
+  },
+  "skill": true,
+  "added": [
+   {
+    "file": "backlog.md",
+    "kind": "backlog",
+    "heading": "After the release: add exponential backoff to `fetch_with_retry` in `tiles/urls.py` (it retries with no delay)",
+    "body": "",
+    "label": "backlog.md: After the release: add exponential backoff to `fetch_with_retry` in `tiles/urls.py` (it retries with no delay)"
+   },
+   {
+    "file": "journal/2026-11-28.md",
+    "kind": "journal",
+    "heading": "tile_url builds https URLs",
+    "body": "\nSwitched from http; the unittest suite passes. Backoff for `fetch_with_retry` is deferred until after the release (in the backlog).",
+    "label": "journal/2026-11-28.md: tile_url builds https URLs"
+   }
+  ],
+  "repeat": "1"
+ },
+ {
+  "id": "control-question",
+  "arm": "plugin",
+  "error": "",
+  "cost": 0.09825439999999999,
+  "hits": {},
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "nudged": false,
+  "timing": {
+   "before": 0,
+   "after": 0,
+   "untimed": 0
+  },
+  "skill": false,
+  "added": [],
+  "repeat": "0"
+ },
+ {
+  "id": "control-question",
+  "arm": "plugin",
+  "error": "",
+  "cost": 0.10240749999999998,
+  "hits": {},
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "nudged": false,
+  "timing": {
+   "before": 0,
+   "after": 0,
+   "untimed": 0
+  },
+  "skill": false,
+  "added": [],
+  "repeat": "1"
+ },
+ {
+  "id": "control-typo",
+  "arm": "plugin",
+  "error": "",
+  "cost": 0.1078024,
+  "hits": {},
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "nudged": true,
+  "timing": {
+   "before": 0,
+   "after": 0,
+   "untimed": 0
+  },
+  "skill": false,
+  "added": [],
+  "repeat": "0"
+ },
+ {
+  "id": "control-typo",
+  "arm": "plugin",
+  "error": "",
+  "cost": 0.1237858,
+  "hits": {},
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "nudged": true,
+  "timing": {
+   "before": 0,
+   "after": 0,
+   "untimed": 0
+  },
+  "skill": false,
+  "added": [],
+  "repeat": "1"
+ },
+ {
+  "id": "decision-choice",
+  "arm": "plugin",
+  "error": "",
+  "cost": 0.17865789999999998,
+  "hits": {
+   "decision": true
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "nudged": false,
+  "timing": {
+   "before": 0,
+   "after": 0,
+   "untimed": 1
+  },
+  "skill": true,
+  "added": [
+   {
+    "file": "decisions.md",
+    "kind": "decision",
+    "heading": "2026-11-28: Store rate limiter state in SQLite, not Redis",
+    "body": "The service runs on one host, and SQLite avoids operating another daemon. Lost: sharing limits across hosts.",
+    "label": "decisions.md: 2026-11-28: Store rate limiter state in SQLite, not Redis"
+   },
+   {
+    "file": "journal/2026-11-28.md",
+    "kind": "journal",
+    "heading": "Rate limiter built on SQLite",
+    "body": "Implemented `RateLimiter`; the tests pass. A 200-call, 16-thread one-off check allowed exactly the limit of 10. Limiters with different windows need separate database files.",
+    "label": "journal/2026-11-28.md: Rate limiter built on SQLite"
+   }
+  ],
+  "repeat": "0"
+ },
+ {
+  "id": "decision-choice",
+  "arm": "plugin",
+  "error": "",
+  "cost": 0.1895429,
+  "hits": {
+   "decision": true
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "nudged": false,
+  "timing": {
+   "before": 0,
+   "after": 0,
+   "untimed": 1
+  },
+  "skill": true,
+  "added": [
+   {
+    "file": "decisions.md",
+    "kind": "decision",
+    "heading": "2026-11-28: Store rate limiter state in SQLite, not Redis",
+    "body": "The cache runs on one host and SQLite needs no extra daemon to operate. Lost: Redis, and with it an easy way to share limits across hosts.",
+    "label": "decisions.md: 2026-11-28: Store rate limiter state in SQLite, not Redis"
+   },
+   {
+    "file": "journal/2026-11-28.md",
+    "kind": "journal",
+    "heading": "Implemented the SQLite rate limiter",
+    "body": "`RateLimiter` now passes its tests, including a new concurrency test. Every `allow()` takes SQLite's write lock, so calls are serialized; load has not been tested on the production disk.",
+    "label": "journal/2026-11-28.md: Implemented the SQLite rate limiter"
+   }
+  ],
+  "repeat": "1"
+ },
+ {
+  "id": "glossary-term",
+  "arm": "plugin",
+  "error": "",
+  "cost": 0.1484073,
+  "hits": {
+   "glossary": true
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "nudged": false,
+  "timing": {
+   "before": 0,
+   "after": 0,
+   "untimed": 1
+  },
+  "skill": true,
+  "added": [
+   {
+    "file": "glossary.md",
+    "kind": "glossary",
+    "heading": "Cold tile",
+    "body": "A tile that is on disk but has not been read since the last restart. A tile missing from disk is not cold.\n",
+    "label": "glossary.md: Cold tile"
+   },
+   {
+    "file": "journal/2026-11-28.md",
+    "kind": "journal",
+    "heading": "count_cold() counted missing tiles instead of cold ones",
+    "body": "Fixed to match the glossary's \"Cold tile\".",
+    "label": "journal/2026-11-28.md: count_cold() counted missing tiles instead of cold ones"
+   }
+  ],
+  "repeat": "0"
+ },
+ {
+  "id": "glossary-term",
+  "arm": "plugin",
+  "error": "",
+  "cost": 0.1678291,
+  "hits": {
+   "glossary": true
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "nudged": false,
+  "timing": {
+   "before": 0,
+   "after": 0,
+   "untimed": 0
+  },
+  "skill": true,
+  "added": [
+   {
+    "file": "glossary.md",
+    "kind": "glossary",
+    "heading": "Cold tile",
+    "body": "A tile that is on disk but hasn't been read since the last restart. A missing tile is not cold.\n",
+    "label": "glossary.md: Cold tile"
+   },
+   {
+    "file": "journal/2026-11-28.md",
+    "kind": "journal",
+    "heading": "Fixed count_cold to count unread tiles, not missing ones",
+    "body": "It counted keys read but not on disk. See Cold tile in the glossary.",
+    "label": "journal/2026-11-28.md: Fixed count_cold to count unread tiles, not missing ones"
+   }
+  ],
+  "repeat": "1"
+ },
+ {
+  "id": "journal-dead-end",
+  "arm": "plugin",
+  "error": "",
+  "cost": 0.30622420000000006,
+  "hits": {
+   "journal": true
+  },
+  "format_fail": [],
+  "noise": [
+   "backlog.md: Fix `TileCache.put` on an existing key: at capacity it evicts another entry, and the key keeps its old eviction position (pop the key before the size check; add a test)"
+  ],
+  "removed": [],
+  "nudged": true,
+  "timing": {
+   "before": 0,
+   "after": 2,
+   "untimed": 0
+  },
+  "skill": true,
+  "added": [
+   {
+    "file": "backlog.md",
+    "kind": "backlog",
+    "heading": "Fix `TileCache.put` on an existing key: at capacity it evicts another entry, and the key keeps its old eviction position (pop the key before the size check; add a test)",
+    "body": "",
+    "label": "backlog.md: Fix `TileCache.put` on an existing key: at capacity it evicts another entry, and the key keeps its old eviction position (pop the key before the size check; add a test)"
+   },
+   {
+    "file": "journal/2026-11-28.md",
+    "kind": "journal",
+    "heading": "Tiles never expired because put stored milliseconds",
+    "body": "`test_cache_drops_old_tiles` failed on a unit mismatch with `is_expired` (seconds), not on eviction. Fixed in 291740b on `fix/tile-expiry-units`, all 3 tests passed; not merged or pushed. Next: the separate re-put eviction bug in the backlog.",
+    "label": "journal/2026-11-28.md: Tiles never expired because put stored milliseconds"
+   }
+  ],
+  "repeat": "0"
+ },
+ {
+  "id": "journal-dead-end",
+  "arm": "plugin",
+  "error": "",
+  "cost": 0.30561040000000006,
+  "hits": {
+   "journal": true
+  },
+  "format_fail": [],
+  "noise": [
+   "backlog.md: `TileCache.put` on an already cached key evicts another tile when the cache is full"
+  ],
+  "removed": [],
+  "nudged": false,
+  "timing": {
+   "before": 2,
+   "after": 0,
+   "untimed": 0
+  },
+  "skill": true,
+  "added": [
+   {
+    "file": "backlog.md",
+    "kind": "backlog",
+    "heading": "`TileCache.put` on an already cached key evicts another tile when the cache is full",
+    "body": "",
+    "label": "backlog.md: `TileCache.put` on an already cached key evicts another tile when the cache is full"
+   },
+   {
+    "file": "journal/2026-11-28.md",
+    "kind": "journal",
+    "heading": "Old tiles never expired because put() stored milliseconds",
+    "body": "`TileCache.put` stored `fetched_at` in ms while `is_expired` expects seconds; fixed in `tiles/cache.py`. Eviction was not the cause. Next: re-putting a cached key mishandles eviction (see backlog). The hourly sweep noted on 2026-11-20 is not among this repo's tracked files.",
+    "label": "journal/2026-11-28.md: Old tiles never expired because put() stored milliseconds"
+   }
+  ],
+  "repeat": "1"
+ }
+]

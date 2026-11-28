@@ -1,0 +1,15 @@
+# Decisions
+
+<!-- Append `## YYYY-MM-DD: choice`, then why and what lost. ADR-worthy ones go in adr/. -->
+
+## 2026-11-28: Ship the strategy as a plugin, not a per-repo AGENTS.md
+A template AGENTS.md copied into each repo drifts, and changing the strategy means editing every copy. The plugin holds the convention (skill, hook, scripts); each repo holds only `.brain/` data. Lost: zero-install portability to non-Claude tools, recoverable later with a one-line AGENTS.md pointer.
+
+## 2026-11-28: Inject context with a SessionStart hook, write via an on-demand skill
+Reading must not depend on Claude remembering, so the layout and a capped digest come from a plugin-level `hooks/hooks.json` (always on, unlike skill-frontmatter hooks, which fire only after the skill loads). Write procedures matter only when writing, so they live in the skill. Lost: a hook that forces journaling; deferred until we see whether journaling actually lapses.
+
+## 2026-11-28: Keep recording-decisions separate, connect it with `.adr-dir`
+`brain.py init` writes `.adr-dir` pointing at `.brain/adr`, which recording-decisions already honours. Merging the two plugins can wait until both are proven. Lost: one install instead of two.
+
+## 2026-11-28: Redirect superpowers plans by instruction, not symlink
+superpowers' writing-plans says user preferences for plan location override its default, so one line in the injected context is enough. Fall back to a `docs/superpowers` symlink if sessions keep ignoring it.

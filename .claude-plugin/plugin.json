@@ -1,0 +1,6 @@
+{
+  "name": "brain",
+  "description": "Project second brain in .brain/: glossary, journal, backlog, decisions, ADRs, plans; SessionStart digest",
+  "version": "0.1.0",
+  "author": { "name": "Michael Dold" }
+}

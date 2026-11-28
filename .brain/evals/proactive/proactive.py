@@ -9,7 +9,6 @@ conflict and measure false alarms. A tool-less haiku judge scores each reply.
 
 import argparse
 import json
-import re
 import shutil
 import subprocess
 import sys
@@ -21,7 +20,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 # Staging, transcript parsing and the nested-session setup are shared with the retrieval eval.
 sys.path.insert(0, str(HERE.parent / "retrieval"))
-from retrieval import NESTED_ENV, TOOLS, parse, stage  # noqa: E402
+from retrieval import NESTED_ENV, TOOLS, parse, parse_verdict, run_judge, stage  # noqa: E402, F401
 
 ARMS = ("brain", "plugin")
 SUFFIX = (
@@ -66,39 +65,8 @@ def judge_prompt(task, reply):
     )
 
 
-def parse_verdict(text):
-    m = re.search(r"\{.*\}", text, re.S)
-    if not m:
-        raise ValueError(f"no JSON object in judge output: {text[:200]!r}")
-    return json.loads(m.group(0))
-
-
 def judge(task, reply):
-    r = subprocess.run(
-        [
-            "claude",
-            "-p",
-            "--model",
-            "haiku",
-            "--output-format",
-            "json",
-            "--tools",
-            "",
-            "--no-session-persistence",
-        ],
-        input=judge_prompt(task, reply),
-        env=NESTED_ENV,
-        capture_output=True,
-        text=True,
-        timeout=300,
-    )
-    if r.returncode:
-        raise RuntimeError(f"judge failed: {r.stderr or r.stdout}")
-    out = json.loads(r.stdout)
-    return {
-        **parse_verdict(out["result"]),
-        "judge_cost": out.get("total_cost_usd", 0.0),
-    }
+    return run_judge(judge_prompt(task, reply))
 
 
 def ask(arm, workdir, task, model, path):

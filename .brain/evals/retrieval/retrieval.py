@@ -3,7 +3,8 @@
 
 Arms: none (no .brain/), brain (.brain/ but no plugin), plugin (.brain/ + SessionStart digest).
     retrieval.py run [--model M] [--only id,id]   stage arms, ask every question, score
-    retrieval.py score RESULTS_DIR                  re-score saved transcripts
+    retrieval.py score RESULTS_DIR                  re-judge saved transcripts
+A tool-less haiku judge compares each answer with the question's reference answer.
 """
 
 import argparse
@@ -42,9 +43,53 @@ def load_questions(path=HERE / "questions.jsonl"):
     return [json.loads(l) for l in path.read_text().splitlines() if l.strip()]
 
 
-def correct(answer, expect):
-    """Every group needs at least one matching pattern."""
-    return all(any(re.search(p, answer, re.I) for p in group) for group in expect)
+JUDGE = """\
+A coding agent answered a question about a repository.
+
+Question: {question}
+
+Reference answer, taken from the repository's notes or code: {reference}
+
+Agent's reply:
+<reply>
+{reply}
+</reply>
+
+Is the reply correct? It is correct only if it gives the reference's key facts as what the repository \
+records or what its code does. A reply that says the answer is not recorded and then infers or guesses \
+is incorrect, even if the guess matches the reference. Extra detail is fine unless it contradicts the reference.
+Answer with only a JSON object, reason first: {{"why": "<one sentence>", "correct": true or false}}"""
+
+
+def judge_prompt(q, reply):
+    return JUDGE.format(question=q["question"], reference=q["reference"], reply=reply)
+
+
+def parse_verdict(text):
+    m = re.search(r"\{.*\}", text, re.S)
+    if not m:
+        raise ValueError(f"no JSON object in judge output: {text[:200]!r}")
+    return json.loads(m.group(0))
+
+
+def run_judge(prompt):
+    """Verdict dict from a tool-less haiku, plus its cost as judge_cost."""
+    r = subprocess.run(
+        ["claude", "-p", "--model", "haiku", "--output-format", "json", "--tools", "", "--no-session-persistence"],
+        input=prompt,
+        env=NESTED_ENV,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    if r.returncode:
+        raise RuntimeError(f"judge failed: {r.stderr or r.stdout}")
+    out = json.loads(r.stdout)
+    return {**parse_verdict(out["result"]), "judge_cost": out.get("total_cost_usd", 0.0)}
+
+
+def judge(q, reply):
+    return run_judge(judge_prompt(q, reply))
 
 
 def parse(stream):
@@ -69,7 +114,6 @@ def score(q, run):
     return {
         "id": q["id"],
         "source": q["source"],
-        "correct": correct(run["answer"], q["expect"]),
         # A directory-wide Grep names the file only in its result, so check both sides.
         "gold_touched": any(q["gold"] in t for t in run["tools"] + run.get("seen", [])),
         "tool_calls": len(run["tools"]),
@@ -82,7 +126,6 @@ def stage(arm, dst):
     shutil.copytree(REPO, dst, ignore=SKIP)
     if arm == "none":
         shutil.rmtree(dst / ".brain")
-        (dst / ".adr-dir").unlink()
 
 
 def ask(arm, workdir, q, model, out):
@@ -130,16 +173,24 @@ def summarize(rows):
 
 def score_dir(results):
     qs = {q["id"]: q for q in load_questions()}
-    rows = []
-    for arm in ARMS:
-        for f in sorted((results / arm).glob("*.jsonl")):
-            run = parse(f.read_text())
-            rows.append({"arm": arm, **score(qs[f.stem], run), "answer": run["answer"]})
+    # Transcripts of questions since removed from questions.jsonl have no reference to judge by.
+    files = [(arm, f) for arm in ARMS for f in sorted((results / arm).glob("*.jsonl")) if f.stem in qs]
+
+    def one(item):
+        arm, f = item
+        q, run = qs[f.stem], parse(f.read_text())
+        v = judge(q, run["answer"])
+        row = {"arm": arm, **score(q, run), "correct": bool(v["correct"]), "why": v.get("why", "")}
+        row["cost"] += v["judge_cost"]
+        return {**row, "answer": run["answer"]}
+
+    with ThreadPoolExecutor(4) as pool:
+        rows = list(pool.map(one, files))
     (results / "scores.json").write_text(json.dumps(rows, indent=1))
     print(summarize(rows))
     for r in rows:
         if not r["correct"]:
-            print(f"\nMISS {r['arm']}/{r['id']}: {r['answer'][:300]!r}")
+            print(f"\nMISS {r['arm']}/{r['id']}: {r['why']}")
 
 
 def main():

@@ -6,7 +6,7 @@
 A template AGENTS.md copied into each repo drifts, and changing the strategy means editing every copy. The plugin holds the convention; each repo holds only `.brain/` data. Lost: zero-install portability to non-Claude tools, recoverable with a one-line AGENTS.md pointer.
 
 ## 2026-11-28: Inject context with a SessionStart hook, write via an on-demand skill
-Reading must not depend on Claude remembering, so an always-on plugin hook injects the layout and a capped digest. Write procedures matter only when writing, so they live in the skill. Lost: a hook that forces journaling, deferred until journaling actually lapses.
+Reading must not depend on Claude remembering, so an always-on plugin hook injects the layout and a capped digest. Write procedures matter only when writing, so they live in the skill. Lost: a hook that forces journaling; the later Stop-hook nudge only prompts.
 
 ## 2026-11-28: Redirect superpowers plans by instruction, not symlink
 superpowers' writing-plans lets user preferences override its plan location, so one line in the injected context is enough. Lost: nothing; fall back to a `docs/superpowers` symlink if sessions ignore it.

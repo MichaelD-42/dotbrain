@@ -7,4 +7,4 @@ Run it outside the sandbox, because the nested `claude` needs your credentials. 
     python3 .brain/evals/retrieval/retrieval.py run [--only id,id] [--model sonnet]
     python3 .brain/evals/retrieval/retrieval.py score .brain/evals/retrieval/results/<stamp>
 
-Scoring uses regex groups in `questions.jsonl`, which are loose; see the backlog.
+A tool-less haiku judge compares each answer with the question's `reference` in `questions.jsonl`, and counts "not recorded, but probably…" as wrong. Re-judging a saved run costs about $0.10.

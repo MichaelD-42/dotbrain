@@ -33,6 +33,12 @@ They are the project's quality bar, built up from feedback so it doesn't have to
 - An eval that tests Claude must run on a copy without `.brain/evals/`, because a session that has read the gold answers is no longer being tested. Rubrics are meant to be read; eval answer keys are not.
 - Record each eval run's headline result in the journal, so a later session can see the trend without rerunning it.
 
+## Proposals from past sessions
+
+`scripts/distill.py` reads the last week's session transcripts for this repo, finds the user's corrections, preferences and quality bars, and drafts additions to `.brain/proposals/<date>.md`. It never edits the brain itself. Run it outside the sandbox (the nested `claude` needs credentials); `--dry-run` shows the prompt without calling the model.
+
+When the digest lists a pending proposals file, go through it with the user before other work: apply the accepted ones to their targets, put `user-memory` ones in Claude's user memory, and delete the file. Don't apply proposals unreviewed, because a misread correction becomes a standing rule.
+
 The SessionStart digest shows `## ` headings, open backlog lines and glossary terms. **Write those lines so they make sense on their own**: "## Grep skips .brain unless --hidden", not "## Findings".
 
 ## Rules

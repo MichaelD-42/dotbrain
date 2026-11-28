@@ -1,0 +1,3 @@
+# Machine-local: distill job state, and proposals drafted from one person's transcripts.
+.distill-*
+proposals/

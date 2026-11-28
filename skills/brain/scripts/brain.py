@@ -3,10 +3,13 @@
 
 import json
 import os
+import subprocess
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 SEED = {
+    ".gitignore": "# Machine-local: distill job state, and proposals drafted from one person's transcripts.\n.distill-*\nproposals/\n",
     "glossary.md": "# Glossary\n\n<!-- One `## Term` heading per entry, definition below it. Alphabetical. -->\n",
     "backlog.md": "# Backlog\n\n<!-- `- [ ] item` open, `- [x] item` done. Newest open items at the top. -->\n",
     "decisions.md": "# Decisions\n\n<!-- Append `## YYYY-MM-DD: choice`, then why and what lost. ADR-worthy ones go in adr/. -->\n",
@@ -23,6 +26,8 @@ or Grep with path `.brain`. Plain `rg` skips hidden directories.
 - Save superpowers plans to `.brain/plans/` and specs to `.brain/specs/`; this overrides the \
 docs/superpowers default.
 - Use the brain skill before writing to `.brain/`."""
+
+DISTILL_EVERY = timedelta(days=7)
 
 # Caps keep the always-on context small; the rest is one grep away.
 CAPS = {"backlog": 10, "journal_days": 2, "decisions": 5, "adr": 10, "glossary": 60}
@@ -60,6 +65,22 @@ def init(root):
 
 def digest(b):
     sections = []
+    status = lines(b / ".distill-status")
+    if status and status[0].startswith("error"):
+        sections.append(("Last distill run failed (see .brain/.distill-log)", [status[0]]))
+    pending = []
+    for p in (
+        sorted((b / "proposals").glob("*.md")) if (b / "proposals").is_dir() else []
+    ):
+        n = len(headings(p, "### "))
+        pending.append(f"proposals/{p.name} ({n} proposal{'s' * (n != 1)})")
+    if pending:
+        sections.append(
+            (
+                "Pending proposals: review with the user, apply accepted ones, then delete the file",
+                pending,
+            )
+        )
     backlog = [l[6:].strip() for l in lines(b / "backlog.md") if l.startswith("- [ ] ")]
     if backlog:
         sections.append(("Open backlog", capped(backlog, CAPS["backlog"])))
@@ -111,6 +132,30 @@ def context(root):
         }
     }
     print(json.dumps(out))
+    maybe_distill(b)
+
+
+def maybe_distill(b):
+    """Start distill.py in the background when the weekly stamp is missing or stale."""
+    if os.environ.get("BRAIN_DISTILL_CHILD"):  # the job's own nested claude -p fires this hook too
+        return
+    stamp, now = b / ".distill-stamp", datetime.now(timezone.utc)
+    try:
+        last = datetime.fromisoformat(stamp.read_text().strip())
+    except (OSError, ValueError):
+        last = None
+    if last and now - last < DISTILL_EVERY:
+        return
+    # shortcut: two sessions starting in the same second can both start a run; harmless, proposals files never clobber.
+    stamp.write_text(now.isoformat() + "\n")
+    since = (last or now - DISTILL_EVERY).isoformat()
+    with open(b / ".distill-log", "a") as log:
+        subprocess.Popen(
+            [sys.executable, str(Path(__file__).with_name("distill.py")), "--since", since],
+            cwd=b.parent, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+            env={**os.environ, "BRAIN_DISTILL_CHILD": "1", "CLAUDE_PROJECT_DIR": str(b.parent)},
+            start_new_session=True,  # outlive the hook, which the harness waits on
+        )
 
 
 def main(argv):

@@ -19,3 +19,6 @@ With direct questions the `brain` and `plugin` arms both scored 10/10, because t
 
 ## 2026-11-28: Project rubrics and evals live in .brain/, eval answer keys are hidden from the sessions under test
 Rubrics and evals are the project's quality bar, accumulated from feedback, so they belong with the rest of its durable knowledge, and the digest lists them so sessions apply them. Rubrics are meant to be read. An eval's gold answers are not, so eval runners stage a copy without `.brain/evals/`. Code behaviour stays in `tests/`. Lost: a plain `eval/` dir at the root, where nothing has to be excluded.
+
+## 2026-11-28: Run distill.py from the SessionStart hook on a weekly stamp, not a system timer
+The hook checks `.brain/.distill-stamp`. If it's missing or older than 7 days, the hook updates it and starts distill in the background for everything since the previous stamp. Only repos in active use get distilled, nothing has to be installed on the machine, and a repo picked up after weeks loses no prompts. Proposals land in the next session's digest. Lost: distilling repos nobody opens, which have nothing new to distill anyway.

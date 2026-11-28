@@ -1,0 +1,249 @@
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "skills/brain/scripts"
+sys.path.insert(0, str(SCRIPTS))
+import distill  # noqa: E402
+
+NOW = datetime(2026, 11, 28, 12, tzinfo=timezone.utc)
+
+
+def ts(days_ago):
+    return (NOW - timedelta(days=days_ago)).isoformat().replace("+00:00", "Z")
+
+
+def human(text, cwd, days_ago=0, **kw):
+    return {
+        "type": "user",
+        "origin": {"kind": "human"},
+        "isSidechain": False,
+        "cwd": cwd,
+        "timestamp": ts(days_ago),
+        "sessionId": "s1",
+        "message": {"role": "user", "content": text},
+        **kw,
+    }
+
+
+def reply(text, cwd, days_ago=0):
+    return {
+        "type": "assistant",
+        "isSidechain": False,
+        "cwd": cwd,
+        "timestamp": ts(days_ago),
+        "sessionId": "s1",
+        "message": {
+            "content": [
+                {"type": "thinking", "thinking": ""},
+                {"type": "text", "text": text},
+            ]
+        },
+    }
+
+
+class ExchangesTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = Path(self.tmp.name)
+        self.repo = self.home / "repo"
+        self.repo.mkdir()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def transcript(self, entries, name="a/s1.jsonl"):
+        p = self.home / "projects" / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("\n".join(json.dumps(e) for e in entries) + "\nnot json\n")
+        return p
+
+    def exchanges(self, days=7):
+        return list(
+            distill.exchanges(
+                self.home / "projects", self.repo, NOW - timedelta(days=days)
+            )
+        )
+
+    def test_pairs_human_prompt_with_preceding_reply(self):
+        r = str(self.repo)
+        self.transcript(
+            [
+                human("first ask", r),
+                reply("Here is X.", r),
+                human("no, I meant Y", f"{r}/sub"),
+                reply("Doing Y.", r),
+            ]
+        )
+        got = self.exchanges()
+        self.assertEqual([e["prompt"] for e in got], ["first ask", "no, I meant Y"])
+        self.assertEqual(got[0]["reply"], "")
+        self.assertEqual(got[1]["reply"], "Here is X.")
+
+    def test_filters_other_repos_automation_sidechains_and_old(self):
+        r = str(self.repo)
+        self.transcript(
+            [
+                human("elsewhere", str(self.home / "other")),
+                human("repo-sibling", r + "-old"),
+                human("notification", r, origin={"kind": "task-notification"}),
+                human("subagent", r, isSidechain=True),
+                human("ancient", r, days_ago=30),
+                {
+                    "type": "user",
+                    "cwd": r,
+                    "timestamp": ts(0),
+                    "origin": {"kind": "human"},
+                    "message": {"content": [{"type": "tool_result", "content": "x"}]},
+                },
+                human("kept", r),
+            ]
+        )
+        self.assertEqual([e["prompt"] for e in self.exchanges()], ["kept"])
+
+    def test_forked_session_copies_count_once(self):
+        r = str(self.repo)
+        entry = human("correction", r, uuid="u1")
+        self.transcript([entry], "a/parent.jsonl")
+        self.transcript([entry, human("fork only", r, uuid="u2")], "a/fork.jsonl")
+        self.assertEqual(
+            sorted(e["prompt"] for e in self.exchanges()), ["correction", "fork only"]
+        )
+
+    def test_skips_files_untouched_since_cutoff(self):
+        p = self.transcript([human("kept", str(self.repo))])
+        old = (NOW - timedelta(days=30)).timestamp()
+        os.utime(p, (old, old))
+        self.assertEqual(self.exchanges(), [])
+
+    def test_reply_is_tail_truncated(self):
+        r = str(self.repo)
+        self.transcript([reply("a" * 5000 + "END", r), human("hm", r)])
+        got = self.exchanges()[0]["reply"]
+        self.assertTrue(got.endswith("END") and len(got) <= distill.REPLY_TAIL)
+
+
+class ProposalsTest(unittest.TestCase):
+    def test_parses_json_array_in_fences_or_prose(self):
+        text = 'Here you go:\n```json\n[{"kind": "rubric", "target": "rubrics/x.md", "text": "t", "evidence": "e"}]\n```'
+        self.assertEqual(distill.parse_proposals(text)[0]["kind"], "rubric")
+        self.assertEqual(distill.parse_proposals("[]"), [])
+        with self.assertRaises(ValueError):
+            distill.parse_proposals("I could not find anything")
+
+    def test_render_and_digest_lists_pending_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            env = {**os.environ, "CLAUDE_PROJECT_DIR": d}
+            subprocess.run(
+                [sys.executable, str(SCRIPTS / "brain.py"), "init"],
+                env=env,
+                capture_output=True,
+            )
+            path = distill.write_proposals(
+                root,
+                [
+                    {
+                        "kind": "rubric",
+                        "target": "rubrics/report.md",
+                        "text": "- [ ] Leads with the answer",
+                        "evidence": "lead with the answer",
+                        "session": "s1",
+                        "timestamp": "2026-11-28T10:00Z",
+                    },
+                ],
+                "2026-11-28",
+            )
+            body = path.read_text()
+            for s in (
+                "rubrics/report.md",
+                "Leads with the answer",
+                "> lead with the answer",
+                "s1",
+            ):
+                self.assertIn(s, body)
+            out = subprocess.run(
+                [sys.executable, str(SCRIPTS / "brain.py"), "context"],
+                env=env,
+                capture_output=True,
+                text=True,
+            ).stdout
+            ctx = json.loads(out)["hookSpecificOutput"]["additionalContext"]
+            self.assertIn("proposals/2026-11-28.md (1 proposal)", ctx)
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class AutoDistillTest(unittest.TestCase):
+    """The SessionStart hook starts distill in the background when the weekly stamp is stale."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        t = Path(self.tmp.name)
+        self.root, home, bin_ = t / "repo", t / "home", t / "bin"
+        for d in (self.root, home / ".claude/projects", bin_):
+            d.mkdir(parents=True)
+        # Stub claude: never reached with no transcripts, but guards against a real call.
+        (bin_ / "claude").write_text('#!/bin/sh\necho \'{"result": "[]"}\'\n')
+        (bin_ / "claude").chmod(0o755)
+        self.env = {**os.environ, "CLAUDE_PROJECT_DIR": str(self.root), "HOME": str(home),
+                    "PATH": f"{bin_}:{os.environ['PATH']}"}
+        self.env.pop("BRAIN_DISTILL_CHILD", None)
+        self.brain("init")
+        self.b = self.root / ".brain"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def brain(self, cmd, **env):
+        return subprocess.run([sys.executable, str(SCRIPTS / "brain.py"), cmd], env={**self.env, **env},
+                              capture_output=True, text=True)
+
+    def wait_for_status(self, timeout=10):
+        status = self.b / ".distill-status"
+        end = time.time() + timeout
+        while time.time() < end:
+            if status.is_file() and status.read_text().strip():
+                return status.read_text()
+            time.sleep(0.1)
+        return None
+
+    def test_init_ignores_machine_local_files(self):
+        self.assertIn(".distill-*", (self.b / ".gitignore").read_text())
+
+    def test_missing_stamp_starts_background_run(self):
+        self.brain("context")
+        self.assertTrue((self.b / ".distill-stamp").is_file())
+        self.assertTrue(self.wait_for_status().startswith("ok"))
+
+    def test_stale_stamp_starts_background_run(self):
+        (self.b / ".distill-stamp").write_text("2026-01-01T00:00:00+00:00\n")
+        self.brain("context")
+        self.assertNotIn("2026-01-01", (self.b / ".distill-stamp").read_text())
+        self.assertTrue(self.wait_for_status().startswith("ok"))
+
+    def test_fresh_stamp_does_nothing(self):
+        now = datetime.now(timezone.utc).isoformat()
+        (self.b / ".distill-stamp").write_text(now + "\n")
+        self.brain("context")
+        self.assertIsNone(self.wait_for_status(timeout=1))
+        self.assertEqual((self.b / ".distill-stamp").read_text().strip(), now)
+
+    def test_nested_session_does_nothing(self):
+        self.brain("context", BRAIN_DISTILL_CHILD="1")
+        self.assertFalse((self.b / ".distill-stamp").exists())
+
+    def test_failed_run_shows_in_digest(self):
+        (self.b / ".distill-stamp").write_text(datetime.now(timezone.utc).isoformat() + "\n")
+        (self.b / ".distill-status").write_text("error 2026-11-28 claude -p failed: boom\n")
+        ctx = json.loads(self.brain("context").stdout)["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("Last distill run failed", ctx)
+        self.assertIn("boom", ctx)

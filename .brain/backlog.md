@@ -2,6 +2,8 @@
 
 <!-- `- [ ] item` open, `- [x] item` done. Newest open items at the top. -->
 
+- [x] Schedule distill.py weekly for every repo with a .brain/ (done: SessionStart hook on a weekly stamp)
+- [ ] Positive-control eval for distill.py: transcripts with known corrections, scored for recall and for false proposals on approvals
 - [ ] Proactive eval: give a task that contradicts a recorded decision (e.g. "add an AGENTS.md template") and check whether each arm flags the conflict unprompted. Explicit questions don't separate brain from plugin.
 - [ ] Replace regex scoring with a judge (haiku, question + reference answer + candidate): regexes passed 4 floor answers that said "not recorded"
 - [ ] Rerun the retrieval eval once a real repo's .brain/ has a month of entries; 6 files is too small for search to be hard

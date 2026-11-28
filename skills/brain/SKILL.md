@@ -21,6 +21,17 @@ allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/brain.py *)
 | `journal/YYYY-MM-DD.md` | Before ending a session that changed something, found something, or hit a dead end | `# YYYY-MM-DD` once, then `## topic` per entry: what happened, what was learned, what's next |
 | `plans/`, `specs/` | superpowers writes plans and specs here instead of `docs/superpowers/` | superpowers' own format |
 | `scripts/` | A helper is worth keeping for this repo | Executable, one-line docstring on what it does |
+| `rubrics/<artifact>.md` | The user corrects the same quality problem twice, or states a quality bar for a kind of output (report, ADR, API, UI copy) | `# <Artifact>: <the bar in one line>`, then `- [ ] criterion` lines, each checkable by reading the output |
+| `evals/<name>/` | A check of output quality or agent behaviour is worth rerunning and tests can't express it | `README.md` whose `# ` heading says what it measures, plus a runner and saved results |
+
+## Rubrics and evals
+
+They are the project's quality bar, built up from feedback so it doesn't have to be re-explained. Anything a unit test can check goes in `tests/`, not here.
+
+- A rubric criterion must be checkable by reading the output: "leads with the answer", not "is clear". If you can't say what a failure looks like, it isn't a criterion yet.
+- Apply every matching rubric before calling work done and say which criteria failed. Don't quietly score yourself a pass.
+- An eval that tests Claude must run on a copy without `.brain/evals/`, because a session that has read the gold answers is no longer being tested. Rubrics are meant to be read; eval answer keys are not.
+- Record each eval run's headline result in the journal, so a later session can see the trend without rerunning it.
 
 The SessionStart digest shows `## ` headings, open backlog lines and glossary terms. **Write those lines so they make sense on their own**: "## Grep skips .brain unless --hidden", not "## Findings".
 

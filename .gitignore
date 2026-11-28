@@ -1,4 +1,4 @@
 __pycache__/
 .venv/
 .pytest_cache/
-eval/results/*/*/
+.brain/evals/*/results/*/*/

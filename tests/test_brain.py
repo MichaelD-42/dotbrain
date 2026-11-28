@@ -46,7 +46,7 @@ class InitTest(BrainCase):
         b = self.root / ".brain"
         for f in ("glossary.md", "backlog.md", "decisions.md"):
             self.assertTrue((b / f).is_file(), f)
-        for d in ("journal", "adr", "plans", "specs", "scripts"):
+        for d in ("journal", "adr", "plans", "specs", "scripts", "rubrics", "evals"):
             self.assertTrue((b / d / ".gitkeep").is_file(), d)
         self.assertEqual((self.root / ".adr-dir").read_text().strip(), ".brain/adr")
 
@@ -77,6 +77,12 @@ class ContextTest(BrainCase):
         self.write(".brain/journal/2026-11-27.md", "# 2026-11-27\n## yesterday\n")
         self.write(".brain/journal/2026-11-28.md", "# 2026-11-28\n## today\n")
         self.write(".brain/adr/0001-use-grep.md", "# Use grep over vectors\n")
+        self.write(
+            ".brain/rubrics/report.md", "# Report: leads with the answer\n- [ ] x\n"
+        )
+        self.write(
+            ".brain/evals/retrieval/README.md", "# Retrieval: run.py run, then score\n"
+        )
         ctx = self.context()
         for s in (
             "rg --hidden",
@@ -87,6 +93,9 @@ class ContextTest(BrainCase):
             "today",
             "yesterday",
             "0001 Use grep over vectors",
+            "rubrics/report.md: Report: leads with the answer",
+            "evals/retrieval: Retrieval: run.py run, then score",
+            ".brain/rubrics/",
         ):
             self.assertIn(s, ctx)
         for s in ("done one", "ancient"):

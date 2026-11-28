@@ -17,7 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-REPO = HERE.parent
+REPO = HERE.parents[2]
 ARMS = ("none", "brain", "plugin")
 TOOLS = [
     "Read",
@@ -29,9 +29,9 @@ TOOLS = [
     "Bash(git log:*)",
 ]
 SUFFIX = "\n\nAnswer from this repository only. Two or three sentences."
-# eval/ holds the answers, so it never reaches the staged copy.
+# .brain/evals/ holds the answers, so it never reaches the staged copy.
 SKIP = shutil.ignore_patterns(
-    ".git", ".venv", "eval", ".claude", ".mcp.json", "*cache*"
+    ".git", ".venv", "evals", ".claude", ".mcp.json", "*cache*"
 )
 
 

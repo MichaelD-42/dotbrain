@@ -11,11 +11,13 @@ SEED = {
     "backlog.md": "# Backlog\n\n<!-- `- [ ] item` open, `- [x] item` done. Newest open items at the top. -->\n",
     "decisions.md": "# Decisions\n\n<!-- Append `## YYYY-MM-DD: choice`, then why and what lost. ADR-worthy ones go in adr/. -->\n",
 }
-DIRS = ("journal", "adr", "plans", "specs", "scripts")
+DIRS = ("journal", "adr", "plans", "specs", "scripts", "rubrics", "evals")
 
 GUIDE = """\
 This repo keeps its project knowledge in `.brain/`: glossary.md, backlog.md, decisions.md, \
-journal/YYYY-MM-DD.md, adr/, plans/, specs/, scripts/.
+journal/YYYY-MM-DD.md, adr/, plans/, specs/, scripts/, rubrics/, evals/.
+- Before calling work done, check it against any `.brain/rubrics/` file for that kind of artifact, \
+and run any `.brain/evals/` suite that covers what you changed.
 - Before asking about a term, a past choice or earlier work, search it: `rg --hidden <pattern> .brain` \
 or Grep with path `.brain`. Plain `rg` skips hidden directories.
 - Save superpowers plans to `.brain/plans/` and specs to `.brain/specs/`; this overrides the \
@@ -72,6 +74,22 @@ def digest(b):
     ]
     if adrs:
         sections.append(("ADRs", adrs[-CAPS["adr"] :]))
+    # Listed in full: they only help if a session knows they exist.
+    rubrics = [
+        f"rubrics/{p.name}: {next(iter(headings(p, '# ')), p.stem)}"
+        for p in sorted((b / "rubrics").glob("*.md"))
+    ]
+    evals = (
+        [
+            f"evals/{d.name}: {next(iter(headings(d / 'README.md', '# ')), 'no README.md')}"
+            for d in sorted((b / "evals").iterdir())
+            if d.is_dir()
+        ]
+        if (b / "evals").is_dir()
+        else []
+    )
+    if rubrics or evals:
+        sections.append(("Rubrics and evals", rubrics + evals))
     if terms := headings(b / "glossary.md"):
         sections.append(
             ("Glossary terms", [", ".join(capped(terms, CAPS["glossary"]))])

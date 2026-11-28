@@ -16,3 +16,6 @@ superpowers' writing-plans says user preferences for plan location override its 
 
 ## 2026-11-28: Keep the digest, but judge it on proactive use, not Q&A
 With direct questions the `brain` and `plugin` arms both scored 10/10, because the Grep tool finds `.brain/` without help. The digest's only measured gain is fewer tool calls. Its real job is surfacing a relevant decision when nobody asked, which the next eval has to test. Lost: nothing yet; drop the hook if the proactive eval shows no difference either.
+
+## 2026-11-28: Project rubrics and evals live in .brain/, eval answer keys are hidden from the sessions under test
+Rubrics and evals are the project's quality bar, accumulated from feedback, so they belong with the rest of its durable knowledge, and the digest lists them so sessions apply them. Rubrics are meant to be read. An eval's gold answers are not, so eval runners stage a copy without `.brain/evals/`. Code behaviour stays in `tests/`. Lost: a plain `eval/` dir at the root, where nothing has to be excluded.

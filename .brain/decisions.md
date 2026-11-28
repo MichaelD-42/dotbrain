@@ -13,3 +13,6 @@ Reading must not depend on Claude remembering, so the layout and a capped digest
 
 ## 2026-11-28: Redirect superpowers plans by instruction, not symlink
 superpowers' writing-plans says user preferences for plan location override its default, so one line in the injected context is enough. Fall back to a `docs/superpowers` symlink if sessions keep ignoring it.
+
+## 2026-11-28: Keep the digest, but judge it on proactive use, not Q&A
+With direct questions the `brain` and `plugin` arms both scored 10/10, because the Grep tool finds `.brain/` without help. The digest's only measured gain is fewer tool calls. Its real job is surfacing a relevant decision when nobody asked, which the next eval has to test. Lost: nothing yet; drop the hook if the proactive eval shows no difference either.

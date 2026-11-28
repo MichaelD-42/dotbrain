@@ -31,7 +31,10 @@ from retrieval import parse, run_error  # noqa: E402, F401
 
 ARMS = ("brain", "plugin")
 KINDS = ("journal", "glossary", "decision", "backlog")
-BASH_WRITE = re.compile(r"(>>?|\btee\b|\bsed -i\b)\s*['\"]?\S*\.brain/")
+# A shell command that writes into .brain/: a redirect into it, tee/sed -i/cp/mv naming it, or Python writing a file.
+BASH_WRITE = re.compile(
+    r">>?\s*['\"]?\S*\.brain/|\b(?:tee|sed\s+-i|cp|mv)\b[^|;&]*\.brain/|write_text|\bopen\([^)]*['\"][wa]"
+)
 
 
 def kind_of(relpath):
@@ -112,14 +115,10 @@ def timing(stream):
     calls, split = tool_uses(stream)
     t = {"before": 0, "after": 0, "untimed": 0}
     for i, name, inp in calls:
-        if name in ("Edit", "Write", "MultiEdit") and "/.brain/" in "/" + str(
-            inp.get("file_path", "")
-        ):
+        edit = name in ("Edit", "Write", "MultiEdit") and "/.brain/" in "/" + str(inp.get("file_path", ""))
+        cmd = str(inp.get("command", "")) if name == "Bash" else ""
+        if edit or (".brain/" in cmd and BASH_WRITE.search(cmd)):
             t["untimed" if split is None else "before" if i < split else "after"] += 1
-        elif name == "Bash" and BASH_WRITE.search(str(inp.get("command", ""))):
-            t["untimed"] += (
-                1  # shortcut: a heuristic for shell writes; the diff still counts them either way
-            )
     return t
 
 

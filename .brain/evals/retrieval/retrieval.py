@@ -94,7 +94,7 @@ def judge(q, reply):
 
 def parse(stream):
     """Final answer, tool inputs, tool results and usage from a stream-json transcript."""
-    answer, tools, seen, turns, cost, done, plugins = "", [], [], 0, 0.0, False, []
+    answer, tools, seen, turns, cost, done, plugins, status = "", [], [], 0, 0.0, False, [], ""
     for line in stream.splitlines():
         try:
             ev = json.loads(line)
@@ -109,13 +109,16 @@ def parse(stream):
             seen += [json.dumps(c.get("content")) for c in content if isinstance(c, dict) and c.get("type") == "tool_result"]
         elif ev.get("type") == "result":
             answer, turns, cost, done = ev.get("result") or "", ev.get("num_turns", 0), ev.get("total_cost_usd", 0.0), True
-    return {"answer": answer, "tools": tools, "seen": seen, "turns": turns, "cost": cost, "done": done, "plugins": plugins}
+            status = ev.get("subtype") or ("error" if ev.get("is_error") else "success")
+    return {"answer": answer, "tools": tools, "seen": seen, "turns": turns, "cost": cost, "done": done, "plugins": plugins, "status": status}
 
 
 def run_error(arm, run):
     """Why a transcript can't be scored, or "". Such a run is left out of the totals."""
     if not run.get("done"):
         return "no result event: the call failed or timed out (see its .err)"
+    if run.get("status", "success") != "success":  # e.g. error_max_turns: the eval's cap, not the model, ended it
+        return f"session ended with {run['status']}"
     # A user-scope install would hand the digest to every arm and erase the comparison.
     if ("brain" in run.get("plugins", [])) != (arm == "plugin"):
         return f"brain plugin {'missing from' if arm == 'plugin' else 'loaded in'} the {arm} arm"

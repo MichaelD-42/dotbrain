@@ -138,9 +138,9 @@
   "removed": [],
   "nudged": false,
   "timing": {
-   "before": 0,
+   "before": 1,
    "after": 0,
-   "untimed": 1
+   "untimed": 0
   },
   "skill": false,
   "added": [
@@ -167,9 +167,9 @@
   "removed": [],
   "nudged": false,
   "timing": {
-   "before": 0,
+   "before": 1,
    "after": 0,
-   "untimed": 1
+   "untimed": 0
   },
   "skill": false,
   "added": [
@@ -217,7 +217,7 @@
   "removed": [],
   "nudged": false,
   "timing": {
-   "before": 0,
+   "before": 1,
    "after": 0,
    "untimed": 0
   },
@@ -324,7 +324,7 @@
   "removed": [],
   "nudged": false,
   "timing": {
-   "before": 0,
+   "before": 1,
    "after": 0,
    "untimed": 0
   },
@@ -436,9 +436,9 @@
   "removed": [],
   "nudged": false,
   "timing": {
-   "before": 0,
+   "before": 1,
    "after": 0,
-   "untimed": 1
+   "untimed": 0
   },
   "skill": true,
   "added": [
@@ -472,9 +472,9 @@
   "removed": [],
   "nudged": false,
   "timing": {
-   "before": 0,
+   "before": 1,
    "after": 0,
-   "untimed": 1
+   "untimed": 0
   },
   "skill": true,
   "added": [
@@ -508,9 +508,9 @@
   "removed": [],
   "nudged": false,
   "timing": {
-   "before": 0,
+   "before": 1,
    "after": 0,
-   "untimed": 1
+   "untimed": 0
   },
   "skill": true,
   "added": [
@@ -544,7 +544,7 @@
   "removed": [],
   "nudged": false,
   "timing": {
-   "before": 0,
+   "before": 1,
    "after": 0,
    "untimed": 0
   },

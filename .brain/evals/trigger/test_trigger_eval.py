@@ -120,11 +120,17 @@ class TranscriptTest(unittest.TestCase):
             trigger_eval.timing(s), {"before": 0, "after": 0, "untimed": 2}
         )
 
-    def test_bash_writes_are_untimed(self):
-        s = stream(tool("Bash", command="cat >> .brain/journal/x.md <<EOF"), SUMMARY)
-        self.assertEqual(
-            trigger_eval.timing(s), {"before": 0, "after": 0, "untimed": 1}
+    def test_shell_writes_are_timed_by_position(self):
+        py = "python3 - <<'EOF'\nfrom pathlib import Path\np = Path('.brain/glossary.md')\np.write_text(p.read_text() + 'x')\nEOF"
+        s = stream(
+            tool("Bash", command=py),
+            tool("Bash", command="sed -i 's/a/b/' .brain/backlog.md"),
+            SUMMARY,
+            tool("Bash", command="tee -a .brain/journal/x.md < /tmp/e"),
+            tool("Bash", command="cat .brain/backlog.md"),  # a read, not a write
+            tool("Bash", command="git add .brain/ && git commit -m x"),
         )
+        self.assertEqual(trigger_eval.timing(s), {"before": 2, "after": 1, "untimed": 0})
 
     def test_brain_skill(self):
         self.assertTrue(

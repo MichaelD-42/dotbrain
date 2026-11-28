@@ -136,6 +136,12 @@ class RunErrorTest(unittest.TestCase):
     def test_no_result_event_is_an_error(self):
         self.assertIn("no result", retrieval.run_error("brain", retrieval.parse("")))
 
+    def test_a_run_stopped_by_a_limit_is_an_error(self):
+        capped = {**RESULT, "is_error": True, "subtype": "error_max_turns"}
+        self.assertIn("error_max_turns", retrieval.run_error("none", retrieval.parse(stream(INIT_NONE, capped))))
+        ok = {**RESULT, "is_error": False, "subtype": "success"}
+        self.assertEqual(retrieval.run_error("none", retrieval.parse(stream(INIT_NONE, ok))), "")
+
     def test_brain_plugin_must_load_only_in_the_plugin_arm(self):
         self.assertIn("brain plugin", retrieval.run_error("brain", retrieval.parse(stream(INIT_BRAIN, RESULT))))
         self.assertIn("brain plugin", retrieval.run_error("plugin", retrieval.parse(stream(INIT_NONE, RESULT))))

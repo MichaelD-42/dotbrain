@@ -121,17 +121,33 @@ def build_prompt(case, root):
 
 
 def ask(case, model, path):
+    # Run inside the staged repo, as distill does in its own: a SessionStart digest then shows the case's brain.
     with tempfile.TemporaryDirectory(prefix="brain-distill-eval-") as d:
-        prompt = build_prompt(case, Path(d))
-    # Same flags distill.py uses for its own call.
-    r = subprocess.run(
-        ["claude", "-p", "--model", model, "--output-format", "json", "--tools", "", "--no-session-persistence"],
-        input=prompt,
-        env=NESTED_ENV,
-        capture_output=True,
-        text=True,
-        timeout=900,
-    )
+        try:
+            r = subprocess.run(  # same flags distill.py uses for its own call
+                [
+                    "claude",
+                    "-p",
+                    "--model",
+                    model,
+                    "--output-format",
+                    "json",
+                    "--tools",
+                    "",
+                    "--no-session-persistence",
+                ],
+                input=build_prompt(case, Path(d)),
+                cwd=d,
+                env=NESTED_ENV,
+                capture_output=True,
+                text=True,
+                timeout=900,
+            )
+        except subprocess.TimeoutExpired:
+            r = subprocess.CompletedProcess(
+                [], 1, stdout="", stderr="timed out after 900s"
+            )
+    # An empty .json still scores as an error row, so a failed call is never silently left out.
     path.write_text(r.stdout)
     if r.returncode:
         path.with_suffix(".err").write_text(r.stderr)
@@ -153,8 +169,15 @@ def score_dir(results):
                 raise ValueError("model output is not a JSON array")
             row.update(score_case(cases[cid], proposals))
         except (ValueError, AttributeError) as e:  # JSONDecodeError is a ValueError
-            row.update(error=f"{type(e).__name__}: {e}"[:300], planted={j: 0 for j in JOBS}, hits={j: 0 for j in JOBS},
-                       caught=[], missed=[], false=[], unplanned=[])
+            row.update(
+                error=f"{type(e).__name__}: {e}"[:300],
+                planted={j: 0 for j in JOBS},
+                hits={j: 0 for j in JOBS},
+                caught=[],
+                missed=[],
+                false=[],
+                unplanned=[],
+            )
         rows.append(row)
     (results / "scores.json").write_text(json.dumps(rows, indent=1))
     print(summarize(rows))
@@ -187,10 +210,16 @@ def main():
     cases = [c for c in load_cases() if not a.only or c["id"] in a.only.split(",")]
     results = HERE / "results" / time.strftime("%Y%m%d-%H%M%S")
     results.mkdir(parents=True)
-    jobs = [(c, a.model, results / f"{c['id']}.{i}.json") for c in cases for i in range(a.repeats)]
+    jobs = [
+        (c, a.model, results / f"{c['id']}.{i}.json")
+        for c in cases
+        for i in range(a.repeats)
+    ]
     with ThreadPoolExecutor(a.workers) as pool:
         list(pool.map(lambda j: ask(*j), jobs))
-    (results / "meta.json").write_text(json.dumps({"model": a.model, "cases": len(cases), "repeats": a.repeats}))
+    (results / "meta.json").write_text(
+        json.dumps({"model": a.model, "cases": len(cases), "repeats": a.repeats})
+    )
     score_dir(results)
 
 

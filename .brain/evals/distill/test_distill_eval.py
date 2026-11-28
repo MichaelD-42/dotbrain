@@ -4,7 +4,9 @@ import json
 import re
 import sys
 import tempfile
+import subprocess
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -128,6 +130,28 @@ class RunnerTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             p = distill_eval.build_prompt({"brain": {"backlog.md": "# Backlog"}, "exchanges": []}, Path(d))
         self.assertIn("(no new prompts)", p)
+
+    def test_ask_runs_claude_inside_the_staged_brain(self):
+        seen = {}
+
+        def fake_run(cmd, **kw):
+            seen["staged"] = (Path(kw["cwd"]) / ".brain/backlog.md").is_file()
+            return subprocess.CompletedProcess(cmd, 0, stdout='{"result": "[]"}', stderr="")
+
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(distill_eval.subprocess, "run", fake_run):
+            distill_eval.ask({"brain": {"backlog.md": "# Backlog"}, "exchanges": []}, "sonnet", Path(d) / "c.0.json")
+        self.assertTrue(seen["staged"])
+
+    def test_ask_timeout_leaves_an_error_row(self):
+        case = distill_eval.load_cases()[0]
+        boom = mock.Mock(side_effect=subprocess.TimeoutExpired("claude", 900))
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(distill_eval.subprocess, "run", boom):
+            distill_eval.ask(case, "sonnet", Path(d) / f"{case['id']}.0.json")
+            with contextlib.redirect_stdout(io.StringIO()):
+                distill_eval.score_dir(Path(d))
+            [row] = json.loads((Path(d) / "scores.json").read_text())
+            self.assertTrue((Path(d) / f"{case['id']}.0.err").is_file())
+        self.assertTrue(row["error"])
 
     def test_score_dir_scores_saved_replies_and_errors(self):
         case = distill_eval.load_cases()[0]

@@ -1,6 +1,6 @@
 # Principles
 
-<!-- This repo's engineering standard. Edit it to fit the repo; keep each heading to its name and a one-line rule, because the SessionStart digest lists the headings.
+<!-- This repo's engineering standard. Edit it to fit the repo, but keep the ub-mode notice below; keep each heading to its name and a one-line rule, because the SessionStart digest lists the headings.
 
 Adapted from ub-mode (https://github.com/unclebob/ub-mode):
 

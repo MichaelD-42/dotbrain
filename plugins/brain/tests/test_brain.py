@@ -61,7 +61,7 @@ class InitTest(BrainCase):
         self.assertEqual(len(heads), 12)
         self.assertTrue(heads[0].startswith("## Foundational Thinking:"))
         self.assertTrue(heads[-1].startswith("## Model the Domain:"))
-        for s in ("Robert C. Martin", "CRAP < 10", "0.8"):
+        for s in ("Robert C. Martin", "CRAP < 10", "0.8", "keep the ub-mode notice"):
             self.assertIn(s, text)
         for s in ("Laziness", "Subtract Before You Add", "Fix Root Causes"):
             self.assertNotIn(s, text)

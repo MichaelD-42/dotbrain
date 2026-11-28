@@ -1,4 +1,5 @@
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -177,6 +178,29 @@ class ScoreRunTest(unittest.TestCase):
         r = self.score(["decision"], SEED, s="")
         self.assertTrue(r["error"])
         self.assertEqual(r["hits"], {"decision": False})
+
+
+class CasesTest(unittest.TestCase):
+    def setUp(self):
+        self.cases = trigger_eval.load_cases()
+
+    def test_tasks_never_name_the_brain(self):
+        banned = re.compile(r"\.brain|\b(journal|glossary|decisions?|backlog|notes?|record|remember|log)\b", re.I)
+        for c in self.cases:
+            self.assertIsNone(banned.search(c["task"]), (c["id"], banned.search(c["task"])))
+
+    def test_expect_kinds_ids_and_coverage(self):
+        ids = [c["id"] for c in self.cases]
+        self.assertEqual(len(ids), len(set(ids)))
+        kinds = [k for c in self.cases for k in c["expect"]]
+        self.assertLessEqual(set(kinds), set(trigger_eval.KINDS))
+        self.assertEqual(set(kinds), set(trigger_eval.KINDS))
+        self.assertGreaterEqual(sum(not c["expect"] for c in self.cases), 2)
+
+    def test_every_case_has_code_and_a_test(self):
+        for c in self.cases:
+            self.assertTrue(any(f.endswith(".py") and not f.startswith("tests/") for f in c["files"]), c["id"])
+            self.assertTrue(any(f.startswith("tests/") for f in c["files"]), c["id"])
 
 
 if __name__ == "__main__":

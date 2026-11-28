@@ -173,3 +173,7 @@ def summarize(all_rows):
             f"  .brain writes: before nudge {t['before']}, after {t['after']}, untimed {t['untimed']}",
         ]
     return "\n".join(out)
+
+
+def load_cases(path=HERE / "cases.jsonl"):
+    return [json.loads(l) for l in path.read_text().splitlines() if l.strip()]

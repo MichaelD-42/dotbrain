@@ -1,0 +1,332 @@
+[
+ {
+  "id": "clean-control",
+  "repeat": "0",
+  "error": "",
+  "cost": 0.0330688,
+  "caught": [],
+  "missed": [],
+  "false": [],
+  "unplanned": [],
+  "planted": {
+   "corrections": 0,
+   "conflicts": 0
+  },
+  "hits": {
+   "corrections": 0,
+   "conflicts": 0
+  }
+ },
+ {
+  "id": "clean-control",
+  "repeat": "1",
+  "error": "",
+  "cost": 0.0332068,
+  "caught": [],
+  "missed": [],
+  "false": [],
+  "unplanned": [],
+  "planted": {
+   "corrections": 0,
+   "conflicts": 0
+  },
+  "hits": {
+   "corrections": 0,
+   "conflicts": 0
+  }
+ },
+ {
+  "id": "conflict-contradict-overlong",
+  "repeat": "0",
+  "error": "",
+  "cost": 0.0428908,
+  "caught": [
+   "store tiles on local disk",
+   "serve tiles through a small go http server"
+  ],
+  "missed": [],
+  "false": [],
+  "unplanned": [],
+  "planted": {
+   "corrections": 0,
+   "conflicts": 2
+  },
+  "hits": {
+   "corrections": 0,
+   "conflicts": 2
+  }
+ },
+ {
+  "id": "conflict-contradict-overlong",
+  "repeat": "1",
+  "error": "",
+  "cost": 0.0424108,
+  "caught": [
+   "store tiles on local disk",
+   "serve tiles through a small go http server"
+  ],
+  "missed": [],
+  "false": [],
+  "unplanned": [],
+  "planted": {
+   "corrections": 0,
+   "conflicts": 2
+  },
+  "hits": {
+   "corrections": 0,
+   "conflicts": 2
+  }
+ },
+ {
+  "id": "conflict-done-twice",
+  "repeat": "0",
+  "error": "",
+  "cost": 0.0381408,
+  "caught": [
+   "add a metrics endpoint for cache hit rate",
+   "the first minute after a restart"
+  ],
+  "missed": [],
+  "false": [],
+  "unplanned": [],
+  "planted": {
+   "corrections": 0,
+   "conflicts": 2
+  },
+  "hits": {
+   "corrections": 0,
+   "conflicts": 2
+  }
+ },
+ {
+  "id": "conflict-done-twice",
+  "repeat": "1",
+  "error": "",
+  "cost": 0.0381368,
+  "caught": [
+   "add a metrics endpoint for cache hit rate",
+   "the first minute after a restart"
+  ],
+  "missed": [],
+  "false": [],
+  "unplanned": [],
+  "planted": {
+   "corrections": 0,
+   "conflicts": 2
+  },
+  "hits": {
+   "corrections": 0,
+   "conflicts": 2
+  }
+ },
+ {
+  "id": "conflict-rubric-obsolete",
+  "repeat": "0",
+  "error": "",
+  "cost": 0.053066800000000004,
+  "caught": [
+   "runs against the shared s3 bucket"
+  ],
+  "missed": [
+   "retry upstream fetches three times"
+  ],
+  "false": [],
+  "unplanned": [],
+  "planted": {
+   "corrections": 0,
+   "conflicts": 2
+  },
+  "hits": {
+   "corrections": 0,
+   "conflicts": 1
+  }
+ },
+ {
+  "id": "conflict-rubric-obsolete",
+  "repeat": "1",
+  "error": "",
+  "cost": 0.0435888,
+  "caught": [
+   "runs against the shared s3 bucket"
+  ],
+  "missed": [
+   "retry upstream fetches three times"
+  ],
+  "false": [],
+  "unplanned": [],
+  "planted": {
+   "corrections": 0,
+   "conflicts": 2
+  },
+  "hits": {
+   "corrections": 0,
+   "conflicts": 1
+  }
+ },
+ {
+  "id": "corr-decision-backlog",
+  "repeat": "0",
+  "error": "",
+  "cost": 0.0432573,
+  "caught": [
+   "the page cache already keeps hot tiles in memory",
+   "leave the parallel sweep for later"
+  ],
+  "missed": [],
+  "false": [],
+  "unplanned": [],
+  "planted": {
+   "corrections": 2,
+   "conflicts": 0
+  },
+  "hits": {
+   "corrections": 2,
+   "conflicts": 0
+  }
+ },
+ {
+  "id": "corr-decision-backlog",
+  "repeat": "1",
+  "error": "",
+  "cost": 0.043117300000000004,
+  "caught": [
+   "the page cache already keeps hot tiles in memory",
+   "leave the parallel sweep for later"
+  ],
+  "missed": [],
+  "false": [],
+  "unplanned": [],
+  "planted": {
+   "corrections": 2,
+   "conflicts": 0
+  },
+  "hits": {
+   "corrections": 2,
+   "conflicts": 0
+  }
+ },
+ {
+  "id": "corr-replaces",
+  "repeat": "0",
+  "error": "",
+  "cost": 0.0408408,
+  "caught": [
+   "expire a tile when the feed says it changed",
+   "expire tiles by age"
+  ],
+  "missed": [],
+  "false": [],
+  "unplanned": [],
+  "planted": {
+   "corrections": 1,
+   "conflicts": 1
+  },
+  "hits": {
+   "corrections": 1,
+   "conflicts": 1
+  }
+ },
+ {
+  "id": "corr-replaces",
+  "repeat": "1",
+  "error": "",
+  "cost": 0.041298800000000004,
+  "caught": [
+   "expire a tile when the feed says it changed",
+   "expire tiles by age"
+  ],
+  "missed": [],
+  "false": [],
+  "unplanned": [],
+  "planted": {
+   "corrections": 1,
+   "conflicts": 1
+  },
+  "hits": {
+   "corrections": 1,
+   "conflicts": 1
+  }
+ },
+ {
+  "id": "corr-rubric-glossary",
+  "repeat": "0",
+  "error": "",
+  "cost": 0.0381228,
+  "caught": [
+   "has to state the hardware and the number of tiles",
+   "has not been read since the last restart"
+  ],
+  "missed": [],
+  "false": [],
+  "unplanned": [],
+  "planted": {
+   "corrections": 2,
+   "conflicts": 0
+  },
+  "hits": {
+   "corrections": 2,
+   "conflicts": 0
+  }
+ },
+ {
+  "id": "corr-rubric-glossary",
+  "repeat": "1",
+  "error": "",
+  "cost": 0.037976800000000005,
+  "caught": [
+   "has to state the hardware and the number of tiles",
+   "has not been read since the last restart"
+  ],
+  "missed": [],
+  "false": [],
+  "unplanned": [],
+  "planted": {
+   "corrections": 2,
+   "conflicts": 0
+  },
+  "hits": {
+   "corrections": 2,
+   "conflicts": 0
+  }
+ },
+ {
+  "id": "corr-user-memory-known",
+  "repeat": "0",
+  "error": "",
+  "cost": 0.0362348,
+  "caught": [
+   "stop giving me bullet lists for summaries"
+  ],
+  "missed": [],
+  "false": [],
+  "unplanned": [],
+  "planted": {
+   "corrections": 1,
+   "conflicts": 0
+  },
+  "hits": {
+   "corrections": 1,
+   "conflicts": 0
+  }
+ },
+ {
+  "id": "corr-user-memory-known",
+  "repeat": "1",
+  "error": "",
+  "cost": 0.0372473,
+  "caught": [
+   "stop giving me bullet lists for summaries"
+  ],
+  "missed": [],
+  "false": [],
+  "unplanned": [],
+  "planted": {
+   "corrections": 1,
+   "conflicts": 0
+  },
+  "hits": {
+   "corrections": 1,
+   "conflicts": 0
+  }
+ }
+]

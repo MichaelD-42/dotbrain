@@ -167,7 +167,11 @@ def first_json(text, opener, ok=lambda v: True):
 
 
 def parse_proposals(text):
-    return first_json(text, "[", lambda v: all(isinstance(p, dict) for p in v))
+    ok = lambda v: all(isinstance(p, dict) for p in v)  # noqa: E731
+    try:  # a "[]" in prose must not hide the real array after it
+        return first_json(text, "[", lambda v: v and ok(v))
+    except ValueError:
+        return first_json(text, "[", ok)
 
 
 def claude_cmd(model):
@@ -270,8 +274,9 @@ def record(a, status, msg):
 
     A dry run records nothing. A failed run puts the stamp back to its --since, so the next
     session start retries from there instead of skipping the failed week's prompts. A second
-    failure in a row keeps the stamp, so a failure that repeats waits a week instead of
-    rerunning at every session start.
+    failure in a row keeps the stamp's attempt time, so a failure that repeats waits a week
+    instead of rerunning at every session start; either way the stamp's second line keeps
+    --since, so the next run resumes there.
     """
     brain = Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()) / ".brain"
     if a.dry_run or not brain.is_dir():
@@ -279,8 +284,10 @@ def record(a, status, msg):
     failed_before = next(iter(lines(brain / ".distill-status")), "").startswith("error")
     line = " ".join(f"{status} {datetime.now():%Y-%m-%d %H:%M} {msg}".split())[:300]
     (brain / ".distill-status").write_text(line + "\n")
-    if status == "error" and a.since and not failed_before:
-        (brain / ".distill-stamp").write_text(a.since + "\n")
+    if status == "error" and a.since:
+        stamp = brain / ".distill-stamp"
+        retry = next(iter(lines(stamp)), a.since) if failed_before else a.since
+        stamp.write_text(f"{retry}\n{a.since}\n")
 
 
 if __name__ == "__main__":

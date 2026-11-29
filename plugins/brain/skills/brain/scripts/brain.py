@@ -145,20 +145,22 @@ def maybe_distill(b):
     if os.environ.get("BRAIN_DISTILL_CHILD"):  # the job's own nested claude -p fires this hook too
         return
     stamp, now = b / ".distill-stamp", datetime.now(timezone.utc)
+    # "<last attempt>", plus "\n<resume from>" after a failed run (see record() in distill.py)
     try:
-        last = datetime.fromisoformat(stamp.read_text().strip())
+        last, *resume = stamp.read_text().split()
+        last = datetime.fromisoformat(last)
     except (OSError, ValueError):
-        last = None
+        last, resume = None, []
     if last and now - last < DISTILL_EVERY:
         return
     # shortcut: two sessions starting in the same second can both start a run; harmless, proposals files never clobber.
     stamp.write_text(now.isoformat() + "\n")
-    since = (last or now - DISTILL_EVERY).isoformat()
+    since = resume[0] if resume else (last or now - DISTILL_EVERY).isoformat()
     with open(b / ".distill-log", "a") as log:
         subprocess.Popen(
             [sys.executable, str(Path(__file__).with_name("distill.py")), "--since", since],
             cwd=b.parent, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
-            env={**os.environ, "BRAIN_DISTILL_CHILD": "1", "CLAUDE_PROJECT_DIR": str(b.parent)},
+            env={**os.environ, "CLAUDE_PROJECT_DIR": str(b.parent)},
             start_new_session=True,  # outlive the hook, which the harness waits on
         )
 

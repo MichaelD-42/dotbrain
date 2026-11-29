@@ -142,6 +142,11 @@ class ProposalsTest(unittest.TestCase):
         for text in (arr + "\n\nNote: I skipped [the] approvals.", "Found [two] items:\n" + arr):
             self.assertEqual(distill.parse_proposals(text), [{"kind": "rubric"}], text)
 
+    def test_empty_array_in_prose_does_not_hide_the_real_one(self):
+        text = 'An empty result would be [], but I found one:\n[{"kind": "rubric"}]'
+        self.assertEqual(distill.parse_proposals(text), [{"kind": "rubric"}])
+        self.assertEqual(distill.parse_proposals("Nothing to propose: []"), [])
+
     def test_render_and_digest_lists_pending_file(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
@@ -242,6 +247,16 @@ class AutoDistillTest(unittest.TestCase):
         self.brain("context")
         self.assertNotIn("2026-01-01", (self.b / ".distill-stamp").read_text())
         self.assertTrue(self.wait_for_status().startswith("ok"))
+
+    def test_stale_run_resumes_from_the_stamps_second_line(self):
+        # After repeated failures the stamp is "<last attempt>\n<resume from>"; the prompt in between must be read.
+        (self.root.parent / "home/.claude/projects/x").mkdir(parents=True)
+        (self.root.parent / "home/.claude/projects/x/s.jsonl").write_text(
+            json.dumps(human("redo it", str(self.root), days_ago=10)) + "\n"
+        )
+        (self.b / ".distill-stamp").write_text("2026-11-20T00:00:00+00:00\n2026-11-01T00:00:00+00:00\n")
+        self.brain("context")
+        self.assertIn("1 prompts", self.wait_for_status())
 
     def test_fresh_stamp_does_nothing(self):
         now = datetime.now(timezone.utc).isoformat()
@@ -362,7 +377,7 @@ class CliTest(unittest.TestCase):
         )  # what the hook just wrote
         r = self.run_distill("--since", since, path=str(self.nobin))
         self.assertNotEqual(r.returncode, 0)
-        self.assertEqual((self.b / ".distill-stamp").read_text().strip(), since)
+        self.assertEqual((self.b / ".distill-stamp").read_text().splitlines()[0], since)
         self.assertTrue((self.b / ".distill-status").read_text().startswith("error"))
 
     def test_second_failure_in_a_row_keeps_the_stamp(self):
@@ -370,7 +385,11 @@ class CliTest(unittest.TestCase):
         (self.b / ".distill-status").write_text("error 2026-11-27 09:00 claude -p failed\n")
         (self.b / ".distill-stamp").write_text("2026-11-28T09:00:00+00:00\n")
         self.run_distill("--since", "2026-11-01T00:00:00+00:00", path=str(self.nobin))
-        self.assertEqual((self.b / ".distill-stamp").read_text().strip(), "2026-11-28T09:00:00+00:00")
+        # ...but the stamp still says where the next run resumes, so the failed weeks' prompts aren't skipped.
+        self.assertEqual(
+            (self.b / ".distill-stamp").read_text().splitlines(),
+            ["2026-11-28T09:00:00+00:00", "2026-11-01T00:00:00+00:00"],
+        )
 
     def test_nested_claude_silences_the_plugin_hooks(self):
         # Run by hand, the nested claude -p would otherwise fire the Stop nudge and start another distill.

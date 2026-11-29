@@ -8,7 +8,7 @@ Scoring is mechanical. A hit is a new entry in the expected file; decisions also
 
 Your user-scope plugins (for example superpowers) load in both arms, so this measures your setup, not a bare Claude. A run whose transcript shows the brain plugin in the `brain` arm is an error.
 
-Run it outside the sandbox, because the nested `claude` needs your credentials. 6 cases × 2 arms × 2 repeats costs about $7–12 on sonnet.
+Run it outside the sandbox, because the nested `claude` needs your credentials. 6 cases × 2 arms × 2 repeats cost $3.92 on sonnet in the first run.
 
     python3 .brain/evals/trigger/trigger_eval.py run [--repeats 2] [--only id,id] [--model sonnet]
     python3 .brain/evals/trigger/trigger_eval.py score .brain/evals/trigger/results/<stamp> [--write]

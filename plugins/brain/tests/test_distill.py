@@ -278,6 +278,8 @@ class ConsistencyTest(unittest.TestCase):
         (b / "backlog.md").write_text("# Backlog\n- [ ] open item\n- [x] done item\n")
         for day in ("2026-11-01", "2026-11-27", "2026-11-28"):
             (b / "journal" / f"{day}.md").write_text(f"# {day}\n## entry {day}\n")
+        (b / "capabilities.md").write_text("# Capabilities\n- 2026-11-02: Ships X\n")
+        (b / "principles.md").write_text("# Principles\n## Mutator: kill the survivors\n")
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -291,12 +293,15 @@ class ConsistencyTest(unittest.TestCase):
             "- [ ] open item",
             "entry 2026-11-28",
             "entry 2026-11-27",
+            "2026-11-02: Ships X",  # shows which backlog items shipped long ago
+            "Mutator: kill the survivors",
         ):
             self.assertIn(s, ctx)
         self.assertNotIn("entry 2026-11-01", ctx)
 
     def test_prompt_asks_for_conflicts(self):
         self.assertIn('"conflict"', distill.PROMPT)
+        self.assertIn("a principle that contradicts a decision", distill.PROMPT)
 
     def test_runs_without_new_prompts(self):
         home = self.root / "home"

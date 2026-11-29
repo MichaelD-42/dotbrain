@@ -50,11 +50,12 @@ the existing brain already says.
 2. Check the existing brain itself for consistency and propose kind "conflict" for each problem:
 - two decisions that contradict each other (the older one should be deleted);
 - a decision longer than about 80 words, or describing how something was built rather than what was chosen and why;
-- an open backlog item that the decisions or journal show is done, dropped or no longer applies;
+- an open backlog item that the decisions, journal or capabilities show is done, dropped or no longer applies;
 - a decision that the journal or a later decision shows no longer applies, because what it governs was removed \
 or replaced, even when no other decision contradicts it;
 - a glossary term defined twice, or used elsewhere against its definition;
-- a rubric criterion that contradicts a decision or another criterion.
+- a rubric criterion that contradicts a decision or another criterion;
+- a principle that contradicts a decision.
 Target the file to change. Text is the exact edit: for a replaced or obsolete decision, \
 `Delete: <old heading>`; for a stale backlog item, the line to delete; otherwise the corrected entry. Evidence quotes both conflicting entries.
 
@@ -126,7 +127,7 @@ def exchanges(projects, root, since):
 
 def existing(b):
     """Full text, not headings: spotting a contradiction needs the entries' bodies."""
-    files = [b / "decisions.md", b / "glossary.md", b / "backlog.md"]
+    files = [b / n for n in ("decisions.md", "glossary.md", "backlog.md", "capabilities.md", "principles.md")]
     files += sorted((b / "journal").glob("*.md"))[
         -2:
     ]  # recent work shows which backlog items are done

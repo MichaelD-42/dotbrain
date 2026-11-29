@@ -49,13 +49,15 @@ def kind_of(relpath):
 
 
 def entries(relpath, text):
-    """(heading, body) per entry: `- [ ] ` lines in the backlog, `## ` sections elsewhere.
+    """(heading, body) per entry: `- [ ] ` lines in the backlog, `- ` lines in capabilities, `## ` sections elsewhere.
 
     Journal days also count `### ` sections and bullets outside any section."""
     if relpath == "backlog.md":
         return [
             (l.strip()[6:].strip(), "") for l in text.splitlines() if l.strip().startswith("- [ ] ")
         ]
+    if relpath == "capabilities.md":
+        return [(l.strip()[2:].strip(), "") for l in text.splitlines() if l.strip().startswith("- ")]
     journal = relpath.startswith("journal/")
     out, cur = [], None
     for line in text.splitlines():

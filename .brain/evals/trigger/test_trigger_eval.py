@@ -66,6 +66,11 @@ class DiffTest(unittest.TestCase):
                          ["Fixed the cache units", "Eviction was innocent"])
         self.assertEqual(trigger_eval.entries("backlog.md", "# Backlog\n\n  - [ ] Indented item\n"), [("Indented item", "")])
 
+    def test_capability_lines_are_entries(self):
+        added = trigger_eval.diff_brain({"capabilities.md": "# Capabilities\n"},
+                                        {"capabilities.md": "# Capabilities\n- 2026-11-29: Tiles expire\n"})["added"]
+        self.assertEqual([e["heading"] for e in added], ["2026-11-29: Tiles expire"])
+
     def test_removed_seed_entry_is_listed(self):
         after = {**SEED, "glossary.md": "# Glossary\n"}
         self.assertEqual(

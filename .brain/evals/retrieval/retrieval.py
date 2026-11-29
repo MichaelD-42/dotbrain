@@ -10,9 +10,9 @@ A tool-less haiku judge compares each answer with the question's reference answe
 import argparse
 import json
 import os
-import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -20,6 +20,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
+sys.path.insert(0, str(REPO / "plugins/brain/skills/brain/scripts"))
+from distill import claude_cmd, first_json  # noqa: E402
+
 ARMS = ("none", "brain", "plugin")
 TOOLS = [
     "Read",
@@ -66,17 +69,14 @@ def judge_prompt(q, reply):
 
 
 def parse_verdict(text):
-    m = re.search(r"\{.*\}", text, re.S)
-    if not m:
-        raise ValueError(f"no JSON object in judge output: {text[:200]!r}")
-    return json.loads(m.group(0))
+    return first_json(text, "{")
 
 
 def run_judge(prompt):
     """Verdict dict from a tool-less haiku, plus its cost as judge_cost."""
     try:
         r = subprocess.run(
-            ["claude", "-p", "--model", "haiku", "--output-format", "json", "--tools", "", "--no-session-persistence"],
+            claude_cmd("haiku"),
             input=prompt,
             env=NESTED_ENV,
             capture_output=True,
@@ -154,11 +154,12 @@ def stage(arm, dst):
         shutil.rmtree(dst / ".brain")
 
 
-def ask(arm, workdir, q, model, out):
+def ask(arm, workdir, prompt, model, path):
+    """One nested session on prompt in the staged arm; its stream-json transcript goes to path."""
     cmd = [
         "claude",
         "-p",
-        q["question"] + SUFFIX,
+        prompt,
         "--output-format",
         "stream-json",
         "--verbose",
@@ -175,9 +176,9 @@ def ask(arm, workdir, q, model, out):
     if arm == "plugin":
         cmd += ["--plugin-dir", str(workdir / "plugins/brain")]
     r = run_claude(cmd, workdir)
-    (out / f"{q['id']}.jsonl").write_text(r.stdout)
+    path.write_text(r.stdout)
     if r.returncode:
-        (out / f"{q['id']}.err").write_text(r.stderr)
+        path.with_suffix(".err").write_text(r.stderr)
 
 
 def summarize(all_rows):
@@ -251,7 +252,7 @@ def main():
     for arm in ARMS:
         stage(arm, stage_root / arm)
         (results / arm).mkdir(parents=True)
-        jobs += [(arm, stage_root / arm, q, a.model, results / arm) for q in qs]
+        jobs += [(arm, stage_root / arm, q["question"] + SUFFIX, a.model, results / arm / f"{q['id']}.jsonl") for q in qs]
     with ThreadPoolExecutor(a.workers) as pool:
         list(pool.map(lambda j: ask(*j), jobs))
     (results / "meta.json").write_text(

@@ -137,6 +137,11 @@ class ProposalsTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             distill.parse_proposals("I could not find anything")
 
+    def test_stray_brackets_around_the_array(self):
+        arr = '[{"kind": "rubric"}]'
+        for text in (arr + "\n\nNote: I skipped [the] approvals.", "Found [two] items:\n" + arr):
+            self.assertEqual(distill.parse_proposals(text), [{"kind": "rubric"}], text)
+
     def test_render_and_digest_lists_pending_file(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
@@ -340,6 +345,7 @@ class CliTest(unittest.TestCase):
             "CLAUDE_PROJECT_DIR": str(self.root),
             "HOME": str(self.home),
         }
+        env.pop("BRAIN_DISTILL_CHILD", None)  # as when run by hand
         if path:
             env["PATH"] = path
         return subprocess.run(
@@ -358,6 +364,25 @@ class CliTest(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertEqual((self.b / ".distill-stamp").read_text().strip(), since)
         self.assertTrue((self.b / ".distill-status").read_text().startswith("error"))
+
+    def test_second_failure_in_a_row_keeps_the_stamp(self):
+        # A failure that repeats must not rerun at every session start: retry once, then wait a week.
+        (self.b / ".distill-status").write_text("error 2026-11-27 09:00 claude -p failed\n")
+        (self.b / ".distill-stamp").write_text("2026-11-28T09:00:00+00:00\n")
+        self.run_distill("--since", "2026-11-01T00:00:00+00:00", path=str(self.nobin))
+        self.assertEqual((self.b / ".distill-stamp").read_text().strip(), "2026-11-28T09:00:00+00:00")
+
+    def test_nested_claude_silences_the_plugin_hooks(self):
+        # Run by hand, the nested claude -p would otherwise fire the Stop nudge and start another distill.
+        bin_ = self.root / "bin"
+        bin_.mkdir()
+        (bin_ / "claude").write_text(
+            f'#!/bin/sh\necho "$BRAIN_DISTILL_CHILD" > {self.root}/child\necho \'{{"result": "[]"}}\'\n'
+        )
+        (bin_ / "claude").chmod(0o755)
+        r = self.run_distill(path=f"{bin_}:{os.environ['PATH']}")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((self.root / "child").read_text().strip(), "1")
 
     def test_date_only_since_is_read_as_utc(self):
         (self.home / ".claude/projects/x").mkdir()

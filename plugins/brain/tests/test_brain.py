@@ -77,6 +77,15 @@ class InitTest(BrainCase):
         self.assertEqual(r.returncode, 0)
         self.assertEqual((self.root / ".brain/backlog.md").read_text(), "- [ ] mine\n")
 
+    def test_rerun_adds_missing_gitignore_lines(self):
+        # A .gitignore from before the journal nudge existed, plus a line of the user's own.
+        self.write(".brain/.gitignore", ".distill-*\nproposals/\nmine\n")
+        run(self.root, "init")
+        text = (self.root / ".brain/.gitignore").read_text()
+        self.assertTrue(text.startswith(".distill-*\nproposals/\nmine\n"))
+        self.assertEqual(text.count(".distill-*"), 1)
+        self.assertIn(".journal-nudge", text.splitlines())
+
 
 class ContextTest(BrainCase):
     def test_silent_without_brain(self):

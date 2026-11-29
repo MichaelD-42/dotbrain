@@ -20,7 +20,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "retrieval"))
 sys.path.insert(0, str(HERE.parents[2] / "plugins/brain/skills/brain/scripts"))
-from distill import PROMPT, existing, parse_proposals, render_exchanges  # noqa: E402
+from distill import PROMPT, claude_cmd, existing, parse_proposals, render_exchanges  # noqa: E402
 from retrieval import NESTED_ENV  # noqa: E402
 
 JOBS = ("corrections", "conflicts")
@@ -146,18 +146,8 @@ def ask(case, model, path):
     # Run inside the staged repo, as distill does in its own: a SessionStart digest then shows the case's brain.
     with tempfile.TemporaryDirectory(prefix="brain-distill-eval-") as d:
         try:
-            r = subprocess.run(  # same flags distill.py uses for its own call
-                [
-                    "claude",
-                    "-p",
-                    "--model",
-                    model,
-                    "--output-format",
-                    "json",
-                    "--tools",
-                    "",
-                    "--no-session-persistence",
-                ],
+            r = subprocess.run(
+                claude_cmd(model),  # distill.py's own call
                 input=build_prompt(case, Path(d)),
                 cwd=d,
                 env=NESTED_ENV,

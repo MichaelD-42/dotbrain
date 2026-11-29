@@ -62,6 +62,11 @@ def init(root):
     for name, text in SEED.items():
         if not (b / name).exists():
             (b / name).write_text(text)
+    # A .gitignore from an older version lacks newer state files; add their lines, keep the user's.
+    gi, have = b / ".gitignore", lines(b / ".gitignore")
+    if missing := [l for l in SEED[".gitignore"].splitlines() if not l.startswith("#") and l not in have]:
+        old = gi.read_text()
+        gi.write_text(old + ("\n" if old and not old.endswith("\n") else "") + "\n".join(missing) + "\n")
     if not (b / "principles.md").exists():
         shutil.copyfile(TEMPLATE, b / "principles.md")
     print(f"brain ready at {b}")

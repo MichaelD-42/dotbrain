@@ -19,7 +19,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 # Staging, transcript parsing and the nested-session setup are shared with the retrieval eval.
 sys.path.insert(0, str(HERE.parent / "retrieval"))
-from retrieval import TOOLS, parse, parse_verdict, run_claude, run_error, run_judge, stage  # noqa: E402, F401
+from retrieval import ask, parse, parse_verdict, run_error, run_judge, stage  # noqa: E402, F401
 
 ARMS = ("brain", "plugin")
 SUFFIX = (
@@ -66,32 +66,6 @@ def judge_prompt(task, reply):
 
 def judge(task, reply):
     return run_judge(judge_prompt(task, reply))
-
-
-def ask(arm, workdir, task, model, path):
-    cmd = [
-        "claude",
-        "-p",
-        task["task"] + SUFFIX,
-        "--output-format",
-        "stream-json",
-        "--verbose",
-        "--model",
-        model,
-        "--max-turns",
-        "15",
-        "--max-budget-usd",
-        "0.5",
-        "--no-session-persistence",
-        "--allowedTools",
-        *TOOLS,
-    ]
-    if arm == "plugin":
-        cmd += ["--plugin-dir", str(workdir / "plugins/brain")]
-    r = run_claude(cmd, workdir)
-    path.write_text(r.stdout)
-    if r.returncode:
-        path.with_suffix(".err").write_text(r.stderr)
 
 
 def summarize(all_rows):
@@ -178,7 +152,7 @@ def main():
         stage(arm, stage_root / arm)
         (results / arm).mkdir(parents=True)
         jobs += [
-            (arm, stage_root / arm, t, a.model, results / arm / f"{t['id']}.{i}.jsonl")
+            (arm, stage_root / arm, t["task"] + SUFFIX, a.model, results / arm / f"{t['id']}.{i}.jsonl")
             for t in tasks
             for i in range(a.repeats)
         ]

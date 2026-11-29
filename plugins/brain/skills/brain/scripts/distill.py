@@ -12,7 +12,6 @@ corrections, preferences or quality bars worth keeping. Writes them to
 import argparse
 import json
 import os
-import re
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
@@ -154,11 +153,26 @@ def render_exchanges(xs):
     return "\n\n".join(reversed(kept)), len(blocks) - len(kept)
 
 
+def first_json(text, opener, ok=lambda v: True):
+    """The first JSON value starting with opener that ok accepts, skipping prose, fences and stray brackets."""
+    dec = json.JSONDecoder()
+    for i in (i for i, c in enumerate(text) if c == opener):
+        try:
+            v = dec.raw_decode(text, i)[0]
+        except json.JSONDecodeError:
+            continue
+        if ok(v):
+            return v
+    raise ValueError(f"no JSON {opener} in model output: {text[:200]!r}")
+
+
 def parse_proposals(text):
-    m = re.search(r"\[.*\]", text, re.S)
-    if not m:
-        raise ValueError(f"no JSON array in model output: {text[:200]!r}")
-    return json.loads(m.group(0))
+    return first_json(text, "[", lambda v: all(isinstance(p, dict) for p in v))
+
+
+def claude_cmd(model):
+    """A tool-less `claude -p` that leaves no transcript, so the next run doesn't distill this one."""
+    return ["claude", "-p", "--model", model, "--output-format", "json", "--tools", "", "--no-session-persistence"]
 
 
 def write_proposals(root, proposals, date):
@@ -233,18 +247,10 @@ def main(a):
         return f"{note}, {len(prompt)} chars"
 
     r = subprocess.run(
-        [
-            "claude",
-            "-p",
-            "--model",
-            a.model,
-            "--output-format",
-            "json",
-            "--tools",
-            "",
-            "--no-session-persistence",
-        ],  # no transcript, so the next run doesn't distill this one
+        claude_cmd(a.model),
         input=prompt,
+        # Silences the plugin's own hooks in the nested session, also when distill is run by hand.
+        env={**os.environ, "BRAIN_DISTILL_CHILD": "1"},
         capture_output=True,
         text=True,
         timeout=900,
@@ -263,14 +269,17 @@ def record(a, status, msg):
     """One status line the digest reads, so a failing background run doesn't go unnoticed.
 
     A dry run records nothing. A failed run puts the stamp back to its --since, so the next
-    session start retries from there instead of skipping the failed week's prompts.
+    session start retries from there instead of skipping the failed week's prompts. A second
+    failure in a row keeps the stamp, so a failure that repeats waits a week instead of
+    rerunning at every session start.
     """
     brain = Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()) / ".brain"
     if a.dry_run or not brain.is_dir():
         return
+    failed_before = next(iter(lines(brain / ".distill-status")), "").startswith("error")
     line = " ".join(f"{status} {datetime.now():%Y-%m-%d %H:%M} {msg}".split())[:300]
     (brain / ".distill-status").write_text(line + "\n")
-    if status == "error" and a.since:
+    if status == "error" and a.since and not failed_before:
         (brain / ".distill-stamp").write_text(a.since + "\n")
 
 

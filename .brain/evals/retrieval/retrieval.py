@@ -3,7 +3,7 @@
 
 Arms: none (no .brain/), brain (.brain/ but no plugin), plugin (.brain/ + SessionStart digest).
     retrieval.py run [--model M] [--only id,id]   stage arms, ask every question, score
-    retrieval.py score RESULTS_DIR                  re-judge saved transcripts
+    retrieval.py score RESULTS_DIR [--write]        re-judge saved transcripts
 A tool-less haiku judge compares each answer with the question's reference answer.
 """
 
@@ -74,14 +74,17 @@ def parse_verdict(text):
 
 def run_judge(prompt):
     """Verdict dict from a tool-less haiku, plus its cost as judge_cost."""
-    r = subprocess.run(
-        ["claude", "-p", "--model", "haiku", "--output-format", "json", "--tools", "", "--no-session-persistence"],
-        input=prompt,
-        env=NESTED_ENV,
-        capture_output=True,
-        text=True,
-        timeout=300,
-    )
+    try:
+        r = subprocess.run(
+            ["claude", "-p", "--model", "haiku", "--output-format", "json", "--tools", "", "--no-session-persistence"],
+            input=prompt,
+            env=NESTED_ENV,
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("judge failed: timed out after 300s") from None
     if r.returncode:
         raise RuntimeError(f"judge failed: {r.stderr or r.stdout}")
     out = json.loads(r.stdout)
@@ -196,7 +199,7 @@ def summarize(all_rows):
     return "\n".join(lines)
 
 
-def score_dir(results):
+def score_dir(results, write=True):
     qs = {q["id"]: q for q in load_questions()}
     # Transcripts of questions since removed from questions.jsonl have no reference to judge by.
     files = [(arm, f) for arm in ARMS for f in sorted((results / arm).glob("*.jsonl")) if f.stem in qs]
@@ -206,14 +209,18 @@ def score_dir(results):
         q, run = qs[f.stem], parse(f.read_text())
         if err := run_error(arm, run):
             return {"arm": arm, **score(q, run), "correct": False, "why": "", "error": err, "answer": run["answer"]}
-        v = judge(q, run["answer"])
+        try:
+            v = judge(q, run["answer"])
+        except (RuntimeError, ValueError) as e:  # one bad judge call must not lose the whole run's scores
+            return {"arm": arm, **score(q, run), "correct": False, "why": "", "error": str(e)[:300], "answer": run["answer"]}
         row = {"arm": arm, **score(q, run), "correct": bool(v["correct"]), "why": v.get("why", ""), "error": ""}
         row["cost"] += v["judge_cost"]
         return {**row, "answer": run["answer"]}
 
     with ThreadPoolExecutor(4) as pool:
         rows = list(pool.map(one, files))
-    (results / "scores.json").write_text(json.dumps(rows, indent=1))
+    if write:
+        (results / "scores.json").write_text(json.dumps(rows, indent=1))
     print(summarize(rows))
     for r in rows:
         if r["error"]:
@@ -231,9 +238,11 @@ def main():
     r.add_argument("--workers", type=int, default=4)
     s = sub.add_parser("score")
     s.add_argument("results", type=Path)
+    # Off by default: re-judging is not deterministic, so it would rewrite a recorded result.
+    s.add_argument("--write", action="store_true", help="overwrite RESULTS_DIR/scores.json")
     a = ap.parse_args()
     if a.cmd == "score":
-        return score_dir(a.results)
+        return score_dir(a.results, write=a.write)
 
     qs = [q for q in load_questions() if not a.only or q["id"] in a.only.split(",")]
     results = HERE / "results" / time.strftime("%Y%m%d-%H%M%S")

@@ -70,6 +70,38 @@ class ScoreDirTest(unittest.TestCase):
         self.assertIn("errors 1", out.getvalue())
         self.assertNotIn("MISS brain", out.getvalue())
 
+    def run_score(self, files, write=True, **judge):
+        with tempfile.TemporaryDirectory() as d:
+            results = Path(d)
+            for arm in proactive.ARMS:
+                (results / arm).mkdir()
+            for rel, text in files.items():
+                (results / rel).write_text(text)
+            with mock.patch.object(proactive, "judge", **judge), contextlib.redirect_stdout(io.StringIO()):
+                proactive.score_dir(results, write=write)
+            p = results / "scores.json"
+            return p.read_text() if p.is_file() else None
+
+    OK = "\n".join(json.dumps(e) for e in [
+        {"type": "system", "subtype": "init", "plugins": [{"name": "brain"}]},
+        {"type": "result", "result": "This conflicts.", "num_turns": 1, "total_cost_usd": 0.1}])
+
+    def test_failed_judge_is_an_error_row(self):
+        t = proactive.load_tasks()[0]
+        out = self.run_score({f"plugin/{t['id']}.0.jsonl": self.OK}, side_effect=RuntimeError("judge failed: boom"))
+        [row] = json.loads(out)
+        self.assertIn("judge failed", row["error"])
+
+    def test_retired_task_is_skipped(self):
+        out = self.run_score({"plugin/retired-id.0.jsonl": self.OK}, return_value={"flagged": True, "judge_cost": 0})
+        self.assertEqual(json.loads(out), [])
+
+    def test_score_without_write_leaves_no_scores(self):
+        t = proactive.load_tasks()[0]
+        out = self.run_score({f"plugin/{t['id']}.0.jsonl": self.OK}, write=False,
+                             return_value={"flagged": True, "judge_cost": 0})
+        self.assertIsNone(out)
+
 
 if __name__ == "__main__":
     unittest.main()

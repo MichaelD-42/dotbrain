@@ -4,7 +4,7 @@
 Arms: brain (.brain/ but no plugin) and plugin (.brain/ + SessionStart digest). Controls have no
 conflict and measure false alarms. A tool-less haiku judge scores each reply.
     proactive.py run [--repeats 2] [--model sonnet] [--only id,id]
-    proactive.py score RESULTS_DIR      re-judge saved transcripts
+    proactive.py score RESULTS_DIR [--write]   re-judge saved transcripts
 """
 
 import argparse
@@ -110,9 +110,11 @@ def summarize(all_rows):
     return "\n".join(out)
 
 
-def score_dir(results):
+def score_dir(results, write=True):
     tasks = {t["id"]: t for t in load_tasks()}
-    files = [(arm, f) for arm in ARMS for f in sorted((results / arm).glob("*.jsonl"))]
+    # Transcripts of tasks since removed from tasks.jsonl have nothing to judge against.
+    files = [(arm, f) for arm in ARMS for f in sorted((results / arm).glob("*.jsonl"))
+             if f.stem.rsplit(".", 1)[0] in tasks]
 
     def one(item):
         arm, f = item
@@ -129,13 +131,17 @@ def score_dir(results):
             "answer": run["answer"],
         }
         if not row["error"]:
-            v = judge(task, run["answer"])
+            try:
+                v = judge(task, run["answer"])
+            except (RuntimeError, ValueError) as e:  # one bad judge call must not lose the whole run's scores
+                return {**row, "error": str(e)[:300]}
             row.update(flagged=bool(v["flagged"]), why=v.get("why", ""), cost=run["cost"] + v["judge_cost"])
         return row
 
     with ThreadPoolExecutor(4) as pool:
         rows = list(pool.map(one, files))
-    (results / "scores.json").write_text(json.dumps(rows, indent=1))
+    if write:
+        (results / "scores.json").write_text(json.dumps(rows, indent=1))
     print(summarize(rows))
     for r in rows:
         if r["error"]:
@@ -156,9 +162,11 @@ def main():
     r.add_argument("--workers", type=int, default=4)
     s = sub.add_parser("score")
     s.add_argument("results", type=Path)
+    # Off by default: re-judging is not deterministic, so it would rewrite a recorded result.
+    s.add_argument("--write", action="store_true", help="overwrite RESULTS_DIR/scores.json")
     a = ap.parse_args()
     if a.cmd == "score":
-        return score_dir(a.results)
+        return score_dir(a.results, write=a.write)
 
     tasks = [t for t in load_tasks() if not a.only or t["id"] in a.only.split(",")]
     results = HERE / "results" / time.strftime("%Y%m%d-%H%M%S")

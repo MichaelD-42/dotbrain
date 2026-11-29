@@ -174,6 +174,31 @@ class RunErrorTest(unittest.TestCase):
         self.assertEqual(rows["plugin"]["error"], "")
         self.assertIn("errors 1", out.getvalue())
 
+    def test_failed_judge_is_an_error_row(self):
+        q = retrieval.load_questions()[0]
+        with tempfile.TemporaryDirectory() as d:
+            results = Path(d)
+            (results / "plugin").mkdir()
+            (results / "plugin" / f"{q['id']}.jsonl").write_text(stream(INIT_BRAIN, RESULT))
+            with mock.patch.object(retrieval, "judge", side_effect=RuntimeError("judge failed: boom")), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                retrieval.score_dir(results)
+            [row] = json.loads((results / "scores.json").read_text())
+        self.assertIn("judge failed", row["error"])
+
+    def test_judge_timeout_is_a_judge_failure(self):
+        with mock.patch.object(retrieval.subprocess, "run", side_effect=subprocess.TimeoutExpired("claude", 300)):
+            with self.assertRaisesRegex(RuntimeError, "judge"):
+                retrieval.run_judge("prompt")
+
+    def test_score_without_write_keeps_recorded_scores(self):
+        with tempfile.TemporaryDirectory() as d:
+            results = Path(d)
+            (results / "scores.json").write_text("recorded")
+            with contextlib.redirect_stdout(io.StringIO()):
+                retrieval.score_dir(results, write=False)
+            self.assertEqual((results / "scores.json").read_text(), "recorded")
+
 
 if __name__ == "__main__":
     unittest.main()

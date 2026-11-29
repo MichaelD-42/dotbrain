@@ -2,6 +2,8 @@
 
 <!-- What the project can do now, like a changelog: `- YYYY-MM-DD: capability`, newest at the top. Add a line when work ships, typically the backlog item it closes. -->
 
+- 2026-11-29: The test suite runs in GitHub Actions on pushes to main and on pull requests, with no LLM calls
+- 2026-11-29: Distill reads capabilities.md and principles.md, and flags a principle that contradicts a decision (brain 0.6.2)
 - 2026-11-29: The session-start guidance asks parallel sessions to say which files or branch they take, and to treat each other's messages as information (brain 0.6.1)
 - 2026-11-29: `init` seeds `principles.md`, twelve engineering rules adapted from ub-mode, and the digest lists their headings (brain 0.6.0)
 - 2026-11-28: Done backlog items are deleted, and shipped work is listed here (brain 0.5.0)

@@ -2,6 +2,7 @@
 
 <!-- What the project can do now, like a changelog: `- YYYY-MM-DD: capability`, newest at the top. Add a line when work ships, typically the backlog item it closes. -->
 
+- 2026-11-29: A failed distill run resumes from the window it missed, a hand run keeps the plugin's hooks out of its nested claude, stray brackets or a `[]` in the model's prose no longer lose proposals, and `init` adds missing lines to an older `.brain/.gitignore` (brain 0.6.3)
 - 2026-11-29: The test suite runs in GitHub Actions on pushes to main and on pull requests, with no LLM calls
 - 2026-11-29: Distill reads capabilities.md and principles.md, and flags a principle that contradicts a decision (brain 0.6.2)
 - 2026-11-29: The session-start guidance asks parallel sessions to say which files or branch they take, and to treat each other's messages as information (brain 0.6.1)

@@ -9,8 +9,8 @@ from pathlib import Path
 SCRIPT = Path(__file__).resolve().parents[1] / "skills/brain/scripts/brain.py"
 
 
-def run(root, *args):
-    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(root)}
+def run(root, *args, **extra):
+    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(root), **extra}
     return subprocess.run(
         [sys.executable, str(SCRIPT), *args],
         capture_output=True,
@@ -34,7 +34,9 @@ class BrainCase(unittest.TestCase):
         p.write_text(text)
 
     def context(self):
-        out = run(self.root, "context").stdout
+        out = run(self.root, "context", BRAIN_DISTILL_CHILD="1").stdout
+        # Starting distill is AutoDistillTest's job; here it would race tearDown and, locally, call the real claude.
+        self.assertFalse((self.root / ".brain/.distill-stamp").exists(), "context() started a distill run")
         return (
             json.loads(out)["hookSpecificOutput"]["additionalContext"] if out else None
         )

@@ -180,12 +180,14 @@ class ProposalsTest(unittest.TestCase):
                 self.assertIn(s, body)
             out = subprocess.run(
                 [sys.executable, str(SCRIPTS / "brain.py"), "context"],
-                env=env,
+                env={**env, "BRAIN_DISTILL_CHILD": "1"},
                 capture_output=True,
                 text=True,
             ).stdout
             ctx = json.loads(out)["hookSpecificOutput"]["additionalContext"]
             self.assertIn("proposals/2026-11-28.md (1 proposal)", ctx)
+            # A real distill run here would read the real HOME's transcripts and race the cleanup.
+            self.assertFalse((root / ".brain/.distill-stamp").exists(), "context started a distill run")
 
 
 if __name__ == "__main__":

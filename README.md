@@ -1,5 +1,7 @@
 # dotbrain
 
+[![test](https://github.com/MichaelD-42/dotbrain/actions/workflows/test.yml/badge.svg)](https://github.com/MichaelD-42/dotbrain/actions/workflows/test.yml)
+
 A Claude Code plugin that gives each repository a durable memory in `.brain/`, so a fresh session starts out knowing what earlier sessions decided, learned and deferred.
 
 Claude Code sessions start blank. What one session learned about a repo (why a design was chosen, which approach failed, what was put off) is lost unless someone writes it down where the next session will look. `brain` keeps that knowledge in plain Markdown under `.brain/`, committed with the code: glossary, journal, backlog, capabilities, decisions, principles, rubrics, evals and superpowers plans. At session start it injects a short digest of it. Once a week it reads your recent sessions in that repo, drafts additions from the corrections you made, and flags entries that contradict each other. You review every proposal before anything is written.

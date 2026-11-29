@@ -50,9 +50,6 @@ class InitTest(BrainCase):
         self.assertNotIn("[x]", (b / "backlog.md").read_text())
         for d in ("journal", "plans", "specs", "scripts", "rubrics", "evals"):
             self.assertTrue((b / d / ".gitkeep").is_file(), d)
-        # decisions.md is the only decision log: no ADR directory, no marker for an ADR tool
-        self.assertFalse((b / "adr").exists())
-        self.assertFalse((self.root / ".adr-dir").exists())
 
     def test_seeds_principles(self):
         run(self.root, "init")

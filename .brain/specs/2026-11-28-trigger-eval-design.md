@@ -8,7 +8,7 @@ Goals: for the plugin as shipped (skill plus nudge), how often does an ordinary 
 ## Approaches
 - **A, chosen: scripted fixture repos, mechanical scoring.** Real hooks run, results are rerunnable, scoring is free.
 - B: A plus a haiku judge for entry quality. Only if A's printed entries show empty-but-present writes.
-- C: hand-run subagents, as recording-decisions did. Rejected: subagents don't run plugin hooks, so the nudge can't be tested.
+- C: hand-run subagents. Rejected: subagents don't run plugin hooks, so the nudge can't be tested.
 
 ## Design
 `.brain/evals/trigger/`: `trigger_eval.py`, `cases.jsonl`, `test_trigger_eval.py`, `README.md`, `results/<stamp>/`, like the other evals.

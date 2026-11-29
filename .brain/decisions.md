@@ -20,14 +20,11 @@ Rubrics and evals are the project's quality bar, built from feedback, so they be
 ## 2026-11-28: Run distill.py from the SessionStart hook on a weekly stamp, not a system timer
 Only repos in active use get distilled, nothing is installed on the machine, and a repo reopened after weeks loses no prompts because each run covers everything since the last stamp. Lost: distilling repos nobody opens, which have nothing new anyway.
 
-## 2026-11-28: Drop recording-decisions; decisions.md is the only decision log
-Its workflow (two-of-three gate, MADR templates, lifecycle, index, review-by dates, immutability hooks) cost more than it added over `decisions.md`, which already records choice, why and what lost. Lost: enforced immutability and one file per big decision.
-
 ## 2026-11-28: Check the brain's consistency inside the weekly distill run
 Distill already sends the brain to the model weekly, so it also proposes `conflict` fixes: contradicting or obsolete decisions, done or obsolete backlog items, terms defined twice, rubrics against decisions, over-long decisions. Same trigger, same review. Lost: a deterministic linter, deferred until a malformed entry shows up.
 
 ## 2026-11-28: Delete replaced decisions instead of marking them superseded
-Replaces: the append-only rule in "Drop recording-decisions". Superseded entries still filled the digest's last five and cluttered search, and git history keeps every deleted entry. The new decision names the old heading with `Replaces:`. Lost: seeing the history without `git log -p`.
+Superseded entries still filled the digest's last five and cluttered search, and git history keeps every deleted entry. The new decision names the old heading with `Replaces:`. Lost: seeing the history without `git log -p`.
 
 ## 2026-11-28: A decision is a heading and one paragraph of at most ~80 words
 The heading states the choice; the body gives why and `Lost:`. How it was built stays out, because code and git hold that. Entries had crept to 110 words of implementation detail, which the digest and every search pay for. A decision needing more is usually two. Lost: room for nuance, which belongs in the journal or a spec.

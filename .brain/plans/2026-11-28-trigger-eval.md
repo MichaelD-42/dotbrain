@@ -71,4 +71,4 @@
 - [ ] **Step 2: Run** — expected FAIL.
 - [ ] **Step 3: Implement.** `stage`: copy files, `git init -q`, repo-local `user.name`/`user.email`, `brain.py init` with `CLAUDE_PROJECT_DIR`, overlay `case["brain"]`, write the stamp, `git add -A && git commit`; plugin arm also copies `plugins/brain` to `dst/plugin` outside the repo dir (`dst/repo` is the repo). `ask`: stage in a temp dir, run claude (timeout → empty transcript and `.err`), write the transcript and `snapshot(dst/repo)`. Add `.brain/evals/trigger` to `testpaths`. README in the house style, naming the user-scope-plugin caveat and the cost.
 - [ ] **Step 4: Run** the whole suite with bare `.venv/bin/python -m pytest -q` — all pass. Then `python3 .brain/evals/trigger/trigger_eval.py run` outside the sandbox; read every printed entry.
-- [ ] **Step 5: Record** headline numbers in the journal, tick the backlog item (rewording its stale "as in recording-decisions"), commit `Add brain skill trigger eval and record the first run`.
+- [ ] **Step 5: Record** headline numbers in the journal, tick the backlog item, commit `Add brain skill trigger eval and record the first run`.

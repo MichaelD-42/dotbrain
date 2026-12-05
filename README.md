@@ -75,6 +75,7 @@ In a repository, ask Claude to set up `.brain/` (the brain skill runs `brain.py 
 | `journal/YYYY-MM-DD.md` | what happened, what was learned, what's next |
 | `plans/`, `specs/` | superpowers plans and specs, instead of `docs/superpowers/` |
 | `rubrics/` | the project's quality bar per kind of output, one checkable criterion per line |
+| `queue/` | items agreed in `/brain:refine`, one file each, that `/brain:factory` builds and ships in name order |
 | `evals/` | rerunnable checks of output quality or agent behaviour, each with a `README.md` |
 | `scripts/` | helpers worth keeping for the repo |
 

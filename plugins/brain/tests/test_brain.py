@@ -68,7 +68,7 @@ class InitTest(BrainCase):
             self.assertTrue((b / f).is_file(), f)
         # done work leaves the backlog; git history keeps the line
         self.assertNotIn("[x]", (b / "backlog.md").read_text())
-        for d in ("journal", "plans", "specs", "scripts", "rubrics", "evals"):
+        for d in ("journal", "plans", "specs", "scripts", "rubrics", "evals", "queue"):
             self.assertTrue((b / d / ".gitkeep").is_file(), d)
 
     def test_seeds_principles(self):
@@ -130,6 +130,8 @@ class ContextTest(BrainCase):
         for s in (
             "rg --hidden",
             ".brain/plans/",
+            "queue/",
+            "only the refine skill writes them",
             "open one",
             "JEV, Atlas",
             "2026-11-28: new",

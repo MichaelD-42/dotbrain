@@ -105,7 +105,12 @@ Each iteration does one item:
    - For each phase, use an installed skill that covers it (planning, test-first, debugging) if there is one; otherwise do it directly. The queue item counts as the approved design, so a skill's own step asking the user to approve a design or plan is answered by the item and does not stop the loop.
    - If the suite is already red on a fresh worktree, before the item changes anything, set the item aside and put a defect item for the red suite at the front of the queue.
 5. **Stuck.** After 3 rounds of a loop without progress, take the worktree's stuck path (see Worktree per item). In the main checkout, append a backlog line `- [ ] <title> (stuck: <why>; branch factory/<NNN>-<slug>)`, delete the queue file, and commit and push those two paths. Only that note reaches trunk, never the failed work.
-6. **Review.** A fresh subagent reviews the change against the item, its spec, the rubrics and the principles. Critical or Important findings send the item back into its loop for one more round. If review fails again, take the stuck path.
+6. **Review.** The user set an escalation order. Each reviewer runs in a fresh subagent, against the change, the item, its spec, the rubrics and the principles:
+   1. Pocock's `code-review`.
+   2. ponytail's `ponytail-review`, always, even when the first found problems.
+   3. Claude Code's built-in `code-review`, only when the first two had no findings, as the last check before shipping.
+
+   A reviewer that isn't installed is skipped. Critical or Important findings from any reviewer send the item back into its loop for one more round, with all findings at once. If review fails again, take the stuck path.
 7. **Ship.** With the local CI commands passing on the squashed commit: include the queue file's deletion and, for a feature, a `capabilities.md` line. Then push to `origin main` as the worktree section describes. If the push is rejected, fetch, put the commit on top of the new `origin/main`, rerun the suite and push again. The Stop hook's journal nudge covers the journal.
 
 ## Shipping rules the factory follows
@@ -119,7 +124,7 @@ These are written into the skill, generic for any repo:
 
 ## Skill plugins
 
-The factory names phases by intent and uses whatever skill covers a phase. Matt Pocock's skills (`mattpocock/skills`) fit it well. Their model-invoked skills are separate disciplines, not one chain: `tdd` for Build, `diagnosing-bugs` for Reproduce, and `code-review` (standards and spec) for Review. superpowers fits too, but its skills chain into each other and include approval steps, which the factory has to answer with the queue item.
+The factory names phases by intent and uses whatever skill covers a phase. Matt Pocock's skills (`mattpocock/skills`) fit it well. Their model-invoked skills are separate disciplines, not one chain: `tdd` for Build, `diagnosing-bugs` for Reproduce, and `code-review` (standards and spec) as the first reviewer. Three skills are named `code-review` or similar (Pocock's, Claude Code's built-in, ponytail's `ponytail-review`), so the factory names each reviewer with its plugin prefix. superpowers fits too, but its skills chain into each other and include approval steps, which the factory has to answer with the queue item.
 
 One overlap to settle when Pocock's skills are installed: `grill-with-docs` and `domain-modeling` write their own `GLOSSARY.md` and ADRs, while the brain keeps `glossary.md` and `decisions.md`. Two places for the same knowledge is what the brain exists to prevent. Point those skills at `.brain/` during their setup if they allow it, or don't use those two in a brain repo. Their tracker label `ready-for-agent` is a second queue; the factory reads only `.brain/queue/`.
 

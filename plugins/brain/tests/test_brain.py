@@ -9,10 +9,11 @@ from pathlib import Path
 SCRIPT = Path(__file__).resolve().parents[1] / "skills/brain/scripts/brain.py"
 
 
-def run(root, *args, **extra):
+def run(root, *args, input=None, **extra):
     env = {**os.environ, "CLAUDE_PROJECT_DIR": str(root), **extra}
     return subprocess.run(
         [sys.executable, str(SCRIPT), *args],
+        input=input,
         capture_output=True,
         text=True,
         env=env,
@@ -34,7 +35,7 @@ class BrainCase(unittest.TestCase):
         p.write_text(text)
 
     def context(self):
-        out = run(self.root, "context", BRAIN_DISTILL_CHILD="1").stdout
+        out = run(self.root, "context", input="", BRAIN_DISTILL_CHILD="1").stdout
         # Starting distill is AutoDistillTest's job; here it would race tearDown and, locally, call the real claude.
         self.assertFalse((self.root / ".brain/.distill-stamp").exists(), "context() started a distill run")
         return (
@@ -142,6 +143,43 @@ class ContextTest(BrainCase):
         self.assertIn("item 9\n", ctx)
         self.assertNotIn("item 10\n", ctx)
         self.assertIn("20 more", ctx)
+
+
+class BannerTest(BrainCase):
+    """SessionStart shows the user the first three open backlog items."""
+
+    def setUp(self):
+        super().setUp()
+        run(self.root, "init")
+
+    def hook(self, source=None):
+        stdin = json.dumps({"source": source}) if source else ""
+        out = run(self.root, "context", input=stdin, BRAIN_DISTILL_CHILD="1").stdout
+        return json.loads(out) if out else None
+
+    def test_top_three_with_count(self):
+        self.write(".brain/backlog.md", "- [ ] a\n- [x] done\n- [ ] b\n- [ ] c\n- [ ] d\n")
+        out = self.hook()
+        self.assertEqual(out["systemMessage"], "▌ NEXT UP · 3 of 4\n▌ ● a\n▌ ○ b\n▌ ○ c")
+        self.assertIn("- d", out["hookSpecificOutput"]["additionalContext"])
+
+    def test_fewer_than_three(self):
+        self.write(".brain/backlog.md", "- [ ] only\n")
+        self.assertEqual(self.hook()["systemMessage"], "▌ NEXT UP · 1 of 1\n▌ ● only")
+
+    def test_empty_backlog_no_banner(self):
+        self.assertNotIn("systemMessage", self.hook())
+
+    def test_no_banner_on_compact(self):
+        self.write(".brain/backlog.md", "- [ ] a\n")
+        out = self.hook("compact")
+        self.assertNotIn("systemMessage", out)
+        self.assertIn("additionalContext", out["hookSpecificOutput"])
+
+    def test_banner_on_startup_and_clear(self):
+        self.write(".brain/backlog.md", "- [ ] a\n")
+        for source in ("startup", "clear"):
+            self.assertIn("systemMessage", self.hook(source), source)
 
 
 class NudgeTest(BrainCase):

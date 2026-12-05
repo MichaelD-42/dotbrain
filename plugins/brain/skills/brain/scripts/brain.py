@@ -92,8 +92,7 @@ def digest(b):
         )
     if p := headings(b / "principles.md"):
         sections.append(("Principles (.brain/principles.md)", p))
-    backlog = [l[6:].strip() for l in lines(b / "backlog.md") if l.startswith("- [ ] ")]
-    if backlog:
+    if backlog := open_backlog(b):
         sections.append(("Open backlog", capped(backlog, CAPS["backlog"])))
     for day in sorted((b / "journal").glob("*.md"))[-CAPS["journal_days"] :][::-1]:
         if h := headings(day):
@@ -125,10 +124,24 @@ def digest(b):
     )
 
 
+def open_backlog(b):
+    return [l[6:].strip() for l in lines(b / "backlog.md") if l.startswith("- [ ] ")]
+
+
+def banner(items):
+    """The user-facing reminder: the first three open backlog items and the total."""
+    if not items:
+        return None
+    top = items[:3]
+    rows = [f"▌ {'●' if i == 0 else '○'} {t}" for i, t in enumerate(top)]
+    return "\n".join([f"▌ NEXT UP · {len(top)} of {len(items)}", *rows])
+
+
 def context(root):
     b = root / ".brain"
     if not b.is_dir():
         return
+    event = json.loads(sys.stdin.read() or "{}")
     text = GUIDE + ("\n\n" + d if (d := digest(b)) else "")
     out = {
         "hookSpecificOutput": {
@@ -136,6 +149,9 @@ def context(root):
             "additionalContext": text,
         }
     }
+    # Compaction happens mid-work, so the reminder would only be noise there.
+    if event.get("source") != "compact" and (msg := banner(open_backlog(b))):
+        out["systemMessage"] = msg
     print(json.dumps(out))
     maybe_distill(b)
 

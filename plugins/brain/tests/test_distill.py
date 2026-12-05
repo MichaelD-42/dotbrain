@@ -181,6 +181,7 @@ class ProposalsTest(unittest.TestCase):
             out = subprocess.run(
                 [sys.executable, str(SCRIPTS / "brain.py"), "context"],
                 env={**env, "BRAIN_DISTILL_CHILD": "1"},
+                input="",
                 capture_output=True,
                 text=True,
             ).stdout
@@ -223,6 +224,7 @@ class AutoDistillTest(unittest.TestCase):
         return subprocess.run(
             [sys.executable, str(SCRIPTS / "brain.py"), cmd],
             env={**self.env, **env},
+            input="",  # context reads the hook input from stdin
             capture_output=True,
             text=True,
         )

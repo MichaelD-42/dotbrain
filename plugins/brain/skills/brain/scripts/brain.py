@@ -137,7 +137,8 @@ def banner(items):
     # Strip control characters so an escape sequence in the backlog can't garble the user's terminal.
     top = ["".join(c for c in t if c.isprintable()) for t in top]
     rows = [f"▌ {'●' if i == 0 else '○'} {t}" for i, t in enumerate(top)]
-    return "\n".join([f"▌ NEXT UP · {len(top)} of {len(items)}", *rows])
+    # Leading newline: Claude Code prefixes the first line with "SessionStart:startup says:", which would misalign the gutter.
+    return "\n" + "\n".join([f"▌ NEXT UP · {len(top)} of {len(items)}", *rows])
 
 
 def context(root):

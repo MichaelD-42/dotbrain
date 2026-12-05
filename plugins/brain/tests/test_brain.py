@@ -160,12 +160,12 @@ class BannerTest(BrainCase):
     def test_top_three_with_count(self):
         self.write(".brain/backlog.md", "- [ ] a\n- [x] done\n- [ ] b\n- [ ] c\n- [ ] d\n")
         out = self.hook()
-        self.assertEqual(out["systemMessage"], "▌ NEXT UP · 3 of 4\n▌ ● a\n▌ ○ b\n▌ ○ c")
+        self.assertEqual(out["systemMessage"], "\n▌ NEXT UP · 3 of 4\n▌ ● a\n▌ ○ b\n▌ ○ c")
         self.assertIn("- d", out["hookSpecificOutput"]["additionalContext"])
 
     def test_fewer_than_three(self):
         self.write(".brain/backlog.md", "- [ ] only\n")
-        self.assertEqual(self.hook()["systemMessage"], "▌ NEXT UP · 1 of 1\n▌ ● only")
+        self.assertEqual(self.hook()["systemMessage"], "\n▌ NEXT UP · 1 of 1\n▌ ● only")
 
     def test_empty_backlog_no_banner(self):
         self.assertNotIn("systemMessage", self.hook())
@@ -202,11 +202,11 @@ class BannerTest(BrainCase):
 
     def test_control_characters_stripped(self):
         self.write(".brain/backlog.md", "- [ ] \x1b[31mred\x1b[0m item\n")
-        self.assertEqual(self.hook()["systemMessage"], "▌ NEXT UP · 1 of 1\n▌ ● [31mred[0m item")
+        self.assertEqual(self.hook()["systemMessage"], "\n▌ NEXT UP · 1 of 1\n▌ ● [31mred[0m item")
 
     def test_empty_items_skipped(self):
         self.write(".brain/backlog.md", "- [ ] \n- [ ] real\n")
-        self.assertEqual(self.hook()["systemMessage"], "▌ NEXT UP · 1 of 1\n▌ ● real")
+        self.assertEqual(self.hook()["systemMessage"], "\n▌ NEXT UP · 1 of 1\n▌ ● real")
 
     def test_banner_on_startup_and_clear(self):
         self.write(".brain/backlog.md", "- [ ] a\n")

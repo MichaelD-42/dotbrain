@@ -93,6 +93,10 @@ Distill also checks the brain itself: decisions that contradict each other, run 
 
 A `Stop` hook keeps the journal current in long sessions and loops, which may never end or get compacted before they do. At the end of a turn it compares the newest commit outside `.brain/journal/` with the journal's last commit, the newest entry's file time and its own stamp. If the commit is newer, it continues the turn once and asks Claude to add an entry if the work taught anything a later session needs. Turns without new commits pass straight through, so it costs one `git log` per turn and never asks twice about the same commits.
 
+### Factory loop
+
+`/brain:refine` and `/brain:factory` let Claude work through agreed tasks on its own. In one session you refine backlog ideas with Claude into queue items under `.brain/queue/`, each with a "done when" check. In another session, run in auto mode, `/loop /brain:factory` takes the next item and loops Plan → Build → Validate (or Reproduce → Fix → Retest for a defect) until its check and the test suite pass. It then has the item reviewed and pushes one commit to `main`. An item that makes no progress goes back to the backlog with a note. There are no pull requests and no questions. [docs/factory-loop.md](docs/factory-loop.md) describes the loop design.
+
 ## Results
 
 These come from this repo's own evals in [`.brain/evals/`](.brain/evals/), on sonnet with one or two runs per cell, so treat them as directional.

@@ -34,3 +34,9 @@ Long sessions and loops may never end, and compaction drops what wasn't written,
 
 ## 2026-11-28: Delete done backlog items; list shipped capabilities in capabilities.md
 Ticked lines piled up in the backlog and the distill prompt, and git history already keeps them. What the project can do now is worth one read, so `capabilities.md` holds a dated line per shipped capability, newest first, like a changelog. Lost: the done list in the backlog itself, and a second file the skill has to remember to write.
+
+## 2026-12-05: The factory ships to trunk after its own review, with no pull requests
+Reviews already run inside the loop (Pocock, then ponytail, then Claude Code's `code-review` when both are clean), the suite and the CI commands gate the push, and a red CI run becomes a defect item. A pull request would only add a wait for a human or a second agent. Lost: a merge button per change; the user steers through the queue instead.
+
+## 2026-12-05: Queue items are one file each, built in a worktree each
+A refined item needs room for its exit check and spec link, and one file per item lets parallel factory sessions later claim work without merge conflicts. A worktree per item keeps the main checkout free for a refine session, and lets a stuck item keep its branch for inspection. Lost: a one-line queue, and a little disk space and dependency install per item.

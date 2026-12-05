@@ -192,6 +192,22 @@ class BannerTest(BrainCase):
         )
         self.assertIn("systemMessage", json.loads(r.stdout))
 
+    def test_bad_hook_input_keeps_digest_and_banner(self):
+        self.write(".brain/backlog.md", "- [ ] a\n")
+        for stdin in ("not json", "null", "[]"):
+            r = run(self.root, "context", input=stdin, BRAIN_DISTILL_CHILD="1")
+            out = json.loads(r.stdout)
+            self.assertIn("additionalContext", out["hookSpecificOutput"], stdin)
+            self.assertIn("systemMessage", out, stdin)
+
+    def test_control_characters_stripped(self):
+        self.write(".brain/backlog.md", "- [ ] \x1b[31mred\x1b[0m item\n")
+        self.assertEqual(self.hook()["systemMessage"], "▌ NEXT UP · 1 of 1\n▌ ● [31mred[0m item")
+
+    def test_empty_items_skipped(self):
+        self.write(".brain/backlog.md", "- [ ] \n- [ ] real\n")
+        self.assertEqual(self.hook()["systemMessage"], "▌ NEXT UP · 1 of 1\n▌ ● real")
+
     def test_banner_on_startup_and_clear(self):
         self.write(".brain/backlog.md", "- [ ] a\n")
         for source in ("startup", "clear"):

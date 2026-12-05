@@ -125,7 +125,8 @@ def digest(b):
 
 
 def open_backlog(b):
-    return [l[6:].strip() for l in lines(b / "backlog.md") if l.startswith("- [ ] ")]
+    items = [l[6:].strip() for l in lines(b / "backlog.md") if l.startswith("- [ ] ")]
+    return [i for i in items if i]
 
 
 def banner(items):
@@ -133,6 +134,8 @@ def banner(items):
     if not items:
         return None
     top = items[:3]
+    # Strip control characters so an escape sequence in the backlog can't garble the user's terminal.
+    top = ["".join(c for c in t if c.isprintable()) for t in top]
     rows = [f"▌ {'●' if i == 0 else '○'} {t}" for i, t in enumerate(top)]
     return "\n".join([f"▌ NEXT UP · {len(top)} of {len(items)}", *rows])
 
@@ -142,7 +145,12 @@ def context(root):
     if not b.is_dir():
         return
     # Claude Code pipes the hook input; a hand run from a terminal has none to wait for.
-    event = {} if sys.stdin.isatty() else json.loads(sys.stdin.read() or "{}")
+    # Bad input only costs the compact check, never the digest.
+    try:
+        event = {} if sys.stdin.isatty() else json.loads(sys.stdin.read() or "{}")
+    except ValueError:
+        event = {}
+    source = event.get("source") if isinstance(event, dict) else None
     text = GUIDE + ("\n\n" + d if (d := digest(b)) else "")
     out = {
         "hookSpecificOutput": {
@@ -151,7 +159,7 @@ def context(root):
         }
     }
     # Compaction happens mid-work, so the reminder would only be noise there.
-    if event.get("source") != "compact" and (msg := banner(open_backlog(b))):
+    if source != "compact" and (msg := banner(open_backlog(b))):
         out["systemMessage"] = msg
     print(json.dumps(out))
     maybe_distill(b)

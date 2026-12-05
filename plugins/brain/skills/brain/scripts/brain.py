@@ -141,7 +141,8 @@ def context(root):
     b = root / ".brain"
     if not b.is_dir():
         return
-    event = json.loads(sys.stdin.read() or "{}")
+    # Claude Code pipes the hook input; a hand run from a terminal has none to wait for.
+    event = {} if sys.stdin.isatty() else json.loads(sys.stdin.read() or "{}")
     text = GUIDE + ("\n\n" + d if (d := digest(b)) else "")
     out = {
         "hookSpecificOutput": {

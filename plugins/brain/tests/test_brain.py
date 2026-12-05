@@ -176,6 +176,22 @@ class BannerTest(BrainCase):
         self.assertNotIn("systemMessage", out)
         self.assertIn("additionalContext", out["hookSpecificOutput"])
 
+    def test_terminal_run_does_not_wait_for_stdin(self):
+        import pty
+
+        self.write(".brain/backlog.md", "- [ ] a\n")
+        _, tty = pty.openpty()  # an interactive terminal: nothing ever arrives on stdin
+        r = subprocess.run(
+            [sys.executable, str(SCRIPT), "context"],
+            stdin=tty,
+            capture_output=True,
+            text=True,
+            cwd=self.root,
+            env={**os.environ, "CLAUDE_PROJECT_DIR": str(self.root), "BRAIN_DISTILL_CHILD": "1"},
+            timeout=10,
+        )
+        self.assertIn("systemMessage", json.loads(r.stdout))
+
     def test_banner_on_startup_and_clear(self):
         self.write(".brain/backlog.md", "- [ ] a\n")
         for source in ("startup", "clear"):

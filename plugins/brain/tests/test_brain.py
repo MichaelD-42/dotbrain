@@ -1,5 +1,6 @@
 import json
 import os
+import pty
 import subprocess
 import sys
 import tempfile
@@ -9,16 +10,28 @@ from pathlib import Path
 SCRIPT = Path(__file__).resolve().parents[1] / "skills/brain/scripts/brain.py"
 
 
-def run(root, *args, input=None, **extra):
+def run(root, *args, input=None, stdin=None, **extra):
     env = {**os.environ, "CLAUDE_PROJECT_DIR": str(root), **extra}
     return subprocess.run(
         [sys.executable, str(SCRIPT), *args],
         input=input,
+        stdin=stdin,
+        timeout=30,  # a hook that waits on stdin fails the test instead of hanging the suite
         capture_output=True,
         text=True,
         env=env,
         cwd=root,
     )
+
+
+def run_in_terminal(root, *args, **extra):
+    """Run with an interactive terminal as stdin, where no input ever arrives."""
+    master, tty = pty.openpty()
+    try:
+        return run(root, *args, stdin=tty, **extra)
+    finally:
+        os.close(master)
+        os.close(tty)
 
 
 class BrainCase(unittest.TestCase):
@@ -177,19 +190,8 @@ class BannerTest(BrainCase):
         self.assertIn("additionalContext", out["hookSpecificOutput"])
 
     def test_terminal_run_does_not_wait_for_stdin(self):
-        import pty
-
         self.write(".brain/backlog.md", "- [ ] a\n")
-        _, tty = pty.openpty()  # an interactive terminal: nothing ever arrives on stdin
-        r = subprocess.run(
-            [sys.executable, str(SCRIPT), "context"],
-            stdin=tty,
-            capture_output=True,
-            text=True,
-            cwd=self.root,
-            env={**os.environ, "CLAUDE_PROJECT_DIR": str(self.root), "BRAIN_DISTILL_CHILD": "1"},
-            timeout=10,
-        )
+        r = run_in_terminal(self.root, "context", BRAIN_DISTILL_CHILD="1")
         self.assertIn("systemMessage", json.loads(r.stdout))
 
     def test_bad_hook_input_keeps_digest_and_banner(self):
@@ -202,7 +204,11 @@ class BannerTest(BrainCase):
 
     def test_control_characters_stripped(self):
         self.write(".brain/backlog.md", "- [ ] \x1b[31mred\x1b[0m item\n")
-        self.assertEqual(self.hook()["systemMessage"], "\n▌ NEXT UP · 1 of 1\n▌ ● [31mred[0m item")
+        self.assertEqual(self.hook()["systemMessage"], "\n▌ NEXT UP · 1 of 1\n▌ ● [31mred [0m item")
+
+    def test_tabs_become_spaces(self):
+        self.write(".brain/backlog.md", "- [ ] fix\tbanner\n")
+        self.assertEqual(self.hook()["systemMessage"], "\n▌ NEXT UP · 1 of 1\n▌ ● fix banner")
 
     def test_empty_items_skipped(self):
         self.write(".brain/backlog.md", "- [ ] \n- [ ] real\n")
@@ -291,6 +297,11 @@ class NudgeTest(BrainCase):
     def test_quiet_in_nested_distill_and_eval_sessions(self):
         self.journal(self.T - 100)
         self.assertIsNone(self.nudge(BRAIN_DISTILL_CHILD="1"))
+
+    def test_terminal_run_does_not_wait_for_stdin(self):
+        self.journal(self.T - 100)
+        r = run_in_terminal(self.root, "nudge")
+        self.assertIn("journal", json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"])
 
     def test_quiet_without_brain_or_git(self):
         for d in (".brain", ".git"):

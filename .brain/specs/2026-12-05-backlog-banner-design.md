@@ -27,6 +27,10 @@ Four looks were sketched: a bordered card, a left-gutter list, a single line, an
 
 The header reads `k of N`, where `k = min(3, N)`. The first item gets `●` and the rest get `○`. Long items wrap and are not truncated.
 
+The message starts with a newline. Claude Code puts `SessionStart:startup says:` in front of the first line (seen in CLI v2.1.336), and the newline moves the header to its own line so the gutter aligns.
+
+Added after review: control characters in an item become spaces, empty `- [ ] ` lines are skipped, and malformed hook input or a hand run from a terminal still prints the digest and banner.
+
 ## Calls made by Claude (check these)
 
 - The banner shows when the hook input's `source` is `startup` or `clear`, not `compact`, because compaction happens mid-work.

@@ -134,8 +134,8 @@ def banner(items):
     if not items:
         return None
     top = items[:3]
-    # Strip control characters so an escape sequence in the backlog can't garble the user's terminal.
-    top = ["".join(c for c in t if c.isprintable()) for t in top]
+    # Blank out control characters so an escape sequence in the backlog can't garble the user's terminal.
+    top = ["".join(c if c.isprintable() else " " for c in t).strip() for t in top]
     rows = [f"▌ {'●' if i == 0 else '○'} {t}" for i, t in enumerate(top)]
     # Leading newline: Claude Code prefixes the first line with "SessionStart:startup says:", which would misalign the gutter.
     return "\n" + "\n".join([f"▌ NEXT UP · {len(top)} of {len(items)}", *rows])
@@ -206,7 +206,7 @@ def last_commit(root, *pathspec):
 def nudge(root):
     """Stop hook: continue the turn once per batch of commits newer than the journal, so long sessions journal as they go."""
     b = root / ".brain"
-    event = json.loads(sys.stdin.read() or "{}")
+    event = {} if sys.stdin.isatty() else json.loads(sys.stdin.read() or "{}")
     if not b.is_dir() or event.get("stop_hook_active") or os.environ.get("BRAIN_DISTILL_CHILD"):
         return
     work = last_commit(root, ".", ":(exclude).brain/journal/*.md")

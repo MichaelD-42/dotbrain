@@ -24,6 +24,10 @@ def run(root, *args, input=None, stdin=None, **extra):
     )
 
 
+# A locale whose default file encoding is ASCII, as cp1252 is on Windows: non-UTF-8 reads and writes fail.
+ASCII_LOCALE = {"LC_ALL": "C", "PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0"}
+
+
 def run_in_terminal(root, *args, **extra):
     """Run with an interactive terminal as stdin, where no input ever arrives."""
     master, tty = pty.openpty()
@@ -148,6 +152,21 @@ class ContextTest(BrainCase):
         self.assertLess(ctx.index("Principles (.brain/principles.md)"), ctx.index("Open backlog"))
         (self.root / ".brain/principles.md").unlink()
         self.assertNotIn("Principles", self.context())
+
+    def test_hidden_eval_folders_not_listed(self):
+        run(self.root, "init")
+        self.write(".brain/evals/real/README.md", "# Real: measures x\n")
+        (self.root / ".brain/evals/.claude").mkdir()
+        ctx = self.context()
+        self.assertIn("evals/real: Real: measures x", ctx)
+        self.assertNotIn("evals/.claude", ctx)
+
+    def test_reads_utf8_brain_under_ascii_locale(self):
+        run(self.root, "init")
+        self.write(".brain/decisions.md", "# Decisions\n## 2026-12-05: Łódź → café\n")
+        r = run(self.root, "context", input="", BRAIN_DISTILL_CHILD="1", **ASCII_LOCALE)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("Łódź → café", json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"])
 
     def test_backlog_capped(self):
         run(self.root, "init")
@@ -302,6 +321,14 @@ class NudgeTest(BrainCase):
         self.journal(self.T - 100)
         r = run_in_terminal(self.root, "nudge")
         self.assertIn("journal", json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"])
+
+    def test_bad_hook_input_is_ignored(self):
+        self.journal(self.T - 100)
+        for stdin in ("not json", "[]"):
+            r = run(self.root, "nudge", input=stdin)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("journal", json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"])
+            (self.root / ".brain/.journal-nudge").unlink()
 
     def test_quiet_without_brain_or_git(self):
         for d in (".brain", ".git"):

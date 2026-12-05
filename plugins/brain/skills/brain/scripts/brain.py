@@ -43,7 +43,8 @@ CAPS = {"backlog": 10, "journal_days": 2, "decisions": 5, "glossary": 60}
 
 
 def lines(path):
-    return path.read_text().splitlines() if path.is_file() else []
+    # Explicit: the default follows the locale, which is cp1252 on Windows.
+    return path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
 
 
 def headings(path, level="## "):
@@ -61,12 +62,12 @@ def init(root):
         (b / d / ".gitkeep").touch()
     for name, text in SEED.items():
         if not (b / name).exists():
-            (b / name).write_text(text)
+            (b / name).write_text(text, encoding="utf-8")
     # A .gitignore from an older version lacks newer state files; add their lines, keep the user's.
     gi, have = b / ".gitignore", lines(b / ".gitignore")
     if missing := [l for l in SEED[".gitignore"].splitlines() if not l.startswith("#") and l not in have]:
-        old = gi.read_text()
-        gi.write_text(old + ("\n" if old and not old.endswith("\n") else "") + "\n".join(missing) + "\n")
+        old = gi.read_text(encoding="utf-8")
+        gi.write_text(old + ("\n" if old and not old.endswith("\n") else "") + "\n".join(missing) + "\n", encoding="utf-8")
     if not (b / "principles.md").exists():
         shutil.copyfile(TEMPLATE, b / "principles.md")
     print(f"brain ready at {b}")
@@ -108,7 +109,7 @@ def digest(b):
         [
             f"evals/{d.name}: {next(iter(headings(d / 'README.md', '# ')), 'no README.md')}"
             for d in sorted((b / "evals").iterdir())
-            if d.is_dir()
+            if d.is_dir() and not d.name.startswith(".")
         ]
         if (b / "evals").is_dir()
         else []
@@ -141,17 +142,20 @@ def banner(items):
     return "\n" + "\n".join([f"▌ NEXT UP · {len(top)} of {len(items)}", *rows])
 
 
+def hook_input():
+    """The JSON object Claude Code pipes to a hook, or {} for a hand run from a terminal or bad input."""
+    try:
+        event = {} if sys.stdin.isatty() else json.loads(sys.stdin.read() or "{}")
+    except ValueError:
+        return {}
+    return event if isinstance(event, dict) else {}
+
+
 def context(root):
     b = root / ".brain"
     if not b.is_dir():
         return
-    # Claude Code pipes the hook input; a hand run from a terminal has none to wait for.
-    # Bad input only costs the compact check, never the digest.
-    try:
-        event = {} if sys.stdin.isatty() else json.loads(sys.stdin.read() or "{}")
-    except ValueError:
-        event = {}
-    source = event.get("source") if isinstance(event, dict) else None
+    source = hook_input().get("source")
     text = GUIDE + ("\n\n" + d if (d := digest(b)) else "")
     out = {
         "hookSpecificOutput": {
@@ -206,7 +210,7 @@ def last_commit(root, *pathspec):
 def nudge(root):
     """Stop hook: continue the turn once per batch of commits newer than the journal, so long sessions journal as they go."""
     b = root / ".brain"
-    event = {} if sys.stdin.isatty() else json.loads(sys.stdin.read() or "{}")
+    event = hook_input()
     if not b.is_dir() or event.get("stop_hook_active") or os.environ.get("BRAIN_DISTILL_CHILD"):
         return
     work = last_commit(root, ".", ":(exclude).brain/journal/*.md")

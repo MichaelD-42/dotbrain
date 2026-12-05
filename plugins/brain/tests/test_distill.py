@@ -422,6 +422,40 @@ class CliTest(unittest.TestCase):
         self.assertEqual(self.run_distill("--dry-run").returncode, 0)
         self.assertTrue((self.b / ".distill-status").read_text().startswith("error"))
 
+    def test_utf8_under_ascii_locale(self):
+        ascii_locale = {"LC_ALL": "C", "PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0"}
+        (self.b / "decisions.md").write_text("# Decisions\n## 2026-12-05: Łódź\n", encoding="utf-8")
+        t = self.home / ".claude/projects/a/s1.jsonl"
+        t.parent.mkdir(parents=True)
+        t.write_text(json.dumps(human("naïve → fix", str(self.root))) + "\n", encoding="utf-8")
+        env = {**os.environ, "CLAUDE_PROJECT_DIR": str(self.root), "HOME": str(self.home), **ascii_locale}
+        r = subprocess.run(
+            [sys.executable, str(SCRIPTS / "distill.py"), "--dry-run", "--days", "36500"],
+            capture_output=True, env={**env, "PYTHONIOENCODING": "utf-8"},
+        )
+        self.assertEqual(r.returncode, 0, r.stderr.decode())
+        self.assertIn("Łódź", r.stdout.decode())
+        self.assertIn("naïve → fix", r.stdout.decode())
+        # Every proposals heading holds "→", so writing must not depend on the locale either.
+        code = f"import sys; sys.path.insert(0, {str(SCRIPTS)!r}); import distill, pathlib; " \
+            f"distill.write_proposals(pathlib.Path({str(self.root)!r}), [{{'kind': 'rubric'}}], '2026-12-05')"
+        r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_write_proposals_never_overwrites_a_file_created_meanwhile(self):
+        first = self.b / "proposals/2026-11-28.md"
+        first.parent.mkdir()
+        first.write_text("mid-review\n")
+        real = Path.exists
+        # Another run creates the file after this run's check: the check sees nothing.
+        Path.exists = lambda p: False if p.parent.name == "proposals" else real(p)
+        try:
+            path = distill.write_proposals(self.root, [{"kind": "rubric"}], "2026-11-28")
+        finally:
+            Path.exists = real
+        self.assertEqual(first.read_text(), "mid-review\n")
+        self.assertEqual(path.name, "2026-11-28-2.md")
+
     def test_write_proposals_tolerates_missing_fields(self):
         path = distill.write_proposals(
             self.root, [{"kind": "conflict", "target": "backlog.md"}], "2026-11-28"

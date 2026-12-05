@@ -87,7 +87,7 @@ def exchanges(projects, root, since):
         if datetime.fromtimestamp(path.stat().st_mtime, timezone.utc) < since:
             continue
         last_reply = ""
-        for line in path.read_text().splitlines():
+        for line in path.read_text(encoding="utf-8").splitlines():
             try:
                 e = json.loads(line)
             except json.JSONDecodeError:
@@ -135,7 +135,7 @@ def existing(b):
     )
     # shortcut: whole files fit while the brain is small; batch by file if the prompt outgrows MAX_CHARS.
     return "\n\n".join(
-        f"### {p.relative_to(b)}\n{p.read_text()}" for p in files if p.is_file()
+        f"### {p.relative_to(b)}\n{p.read_text(encoding='utf-8')}" for p in files if p.is_file()
     )
 
 
@@ -182,9 +182,6 @@ def claude_cmd(model):
 def write_proposals(root, proposals, date):
     d = root / ".brain" / "proposals"
     d.mkdir(parents=True, exist_ok=True)
-    path, n = d / f"{date}.md", 2
-    while path.exists():  # never clobber a file that may be mid-review
-        path, n = d / f"{date}-{n}.md", n + 1
     out = [
         f"# Proposals {date}",
         "",
@@ -203,8 +200,14 @@ def write_proposals(root, proposals, date):
         ]
         if p.get("session"):  # conflicts come from the brain itself, not a session
             out.append(f"— session {p['session']}, {p.get('timestamp', '?')}")
-    path.write_text("\n".join(out) + "\n")
-    return path
+    path, n = d / f"{date}.md", 2
+    while True:  # "x" fails on an existing file, even one another run created a moment ago: never clobber
+        try:
+            with open(path, "x", encoding="utf-8") as f:
+                f.write("\n".join(out) + "\n")
+            return path
+        except FileExistsError:
+            path, n = d / f"{date}-{n}.md", n + 1
 
 
 def parse_args():
@@ -257,6 +260,7 @@ def main(a):
         env={**os.environ, "BRAIN_DISTILL_CHILD": "1"},
         capture_output=True,
         text=True,
+        encoding="utf-8",
         timeout=900,
     )
     if r.returncode:
@@ -283,7 +287,7 @@ def record(a, status, msg):
         return
     failed_before = next(iter(lines(brain / ".distill-status")), "").startswith("error")
     line = " ".join(f"{status} {datetime.now():%Y-%m-%d %H:%M} {msg}".split())[:300]
-    (brain / ".distill-status").write_text(line + "\n")
+    (brain / ".distill-status").write_text(line + "\n", encoding="utf-8")
     if status == "error" and a.since:
         stamp = brain / ".distill-stamp"
         retry = next(iter(lines(stamp)), a.since) if failed_before else a.since

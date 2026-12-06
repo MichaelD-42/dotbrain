@@ -23,6 +23,10 @@ Every loop has a second exit: **stuck**. After 3 rounds without progress, or a s
 
 The loops are written as instructions, not code. They get better as Claude's models get better, and they use whatever skill plugins you have installed for each phase.
 
+## Who does what
+
+The factory session is an orchestrator. It never edits code, runs the tests or reads a diff, so its context stays small over hours of iterations. It picks the item, creates the worktree, counts rounds, has the change reviewed and confirms that the push landed. One builder subagent per item does the work: the baseline test run, each round of the loop, the fixes for review findings, and the ship. The orchestrator resumes the same builder for every request, so what it learned in one round carries into the next. Each reviewer is a fresh subagent. Builders and reviewers answer with a few fixed lines (status, check result, suite count, cause), and the orchestrator decides from those alone.
+
 ## Backlog and queue
 
 - `.brain/backlog.md` holds ideas, one `- [ ]` line each. Anyone can add to it.

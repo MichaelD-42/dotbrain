@@ -95,7 +95,7 @@ A `Stop` hook keeps the journal current in long sessions and loops, which may ne
 
 ### Factory loop
 
-`/brain:refine` and `/brain:factory` let Claude work through agreed tasks on its own. In one session you refine backlog ideas with Claude into queue items under `.brain/queue/`, each with a "done when" check. In another session, run in auto mode, `/loop /brain:factory` takes the next item and loops Plan → Build → Validate (or Reproduce → Fix → Retest for a defect) until its check and the test suite pass. It then has the item reviewed and pushes one commit to `main`. An item that makes no progress goes back to the backlog with a note. There are no pull requests and no questions. [docs/factory-loop.md](docs/factory-loop.md) describes the loop design.
+`/brain:refine` and `/brain:factory` let Claude work through agreed tasks on its own. In one session you refine backlog ideas with Claude into queue items under `.brain/queue/`, each with a "done when" check. In another session, run in auto mode, `/loop /brain:factory` orchestrates: it takes the next item and has a builder subagent loop Plan → Build → Validate (or Reproduce → Fix → Retest for a defect) until its check and the test suite pass. It then has the item reviewed and pushes one commit to `main`. An item that makes no progress goes back to the backlog with a note. There are no pull requests and no questions. [docs/factory-loop.md](docs/factory-loop.md) describes the loop design.
 
 ## Results
 

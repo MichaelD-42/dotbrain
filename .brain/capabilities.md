@@ -2,6 +2,7 @@
 
 <!-- What the project can do now, like a changelog: `- YYYY-MM-DD: capability`, newest at the top. Add a line when work ships, typically the backlog item it closes. -->
 
+- 2026-12-06: `/loop /brain:factory` orchestrates: a builder subagent per item builds, fixes and ships it, reviewers run as fresh subagents, and the loop session's context grows only by short reports (brain 0.8.0)
 - 2026-12-05: `/brain:refine` turns backlog ideas into `.brain/queue/` items with the user, and `/loop /brain:factory` builds each item in a worktree, reviews it and pushes one commit to `main` (brain 0.7.0)
 - 2026-12-05: At session start (not after compaction) the user sees the first three open backlog items and the total count, as a `systemMessage` banner
 - 2026-11-29: A failed distill run resumes from the window it missed, a hand run keeps the plugin's hooks out of its nested claude, stray brackets or a `[]` in the model's prose no longer lose proposals, and `init` adds missing lines to an older `.brain/.gitignore` (brain 0.6.3)

@@ -1,7 +1,7 @@
 {
   "name": "brain",
   "description": "Project second brain in .brain/: glossary, journal, backlog, capabilities, principles, decisions, rubrics, evals, plans; SessionStart digest, Stop-hook journal nudge",
-  "version": "0.7.2",
+  "version": "0.8.0",
   "author": {
     "name": "Michael Dold"
   },

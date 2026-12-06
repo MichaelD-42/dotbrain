@@ -40,3 +40,6 @@ Reviews already run inside the loop (Pocock, then ponytail, then Claude Code's `
 
 ## 2026-12-05: Queue items are one file each, built in a worktree each
 A refined item needs room for its exit check and spec link, and one file per item lets parallel factory sessions later claim work without merge conflicts. A worktree per item keeps the main checkout free for a refine session, and lets a stuck item keep its branch for inspection. Lost: a one-line queue, and a little disk space and dependency install per item.
+
+## 2026-12-06: The factory session orchestrates; one resumed builder subagent per item does the work
+A `/loop` session that builds every item itself fills its context with code, test output and findings, and it runs for hours. The orchestrator now never edits, tests or reads diffs. A builder subagent per item, resumed with SendMessage, runs the baseline, the rounds, the fixes and the ship, and it reports in fixed lines. Lost: the orchestrator seeing the code it ships; a subagent pushes to `main`.

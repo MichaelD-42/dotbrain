@@ -1,15 +1,19 @@
 ---
 name: factory
-description: Use only when started as `/loop /brain:factory` - builds the next `.brain/queue/` item, reviews it and pushes it to main without asking the user
+description: Use only when started as `/loop /brain:factory` - orchestrates the next `.brain/queue/` item through builder and reviewer subagents and pushes it to main without asking the user
 ---
 
 # Factory
 
-One iteration builds one queue item and pushes it to `main`, or sets it aside as stuck. The user is on the loop, not in it: they refined every queue item with `/brain:refine`, so the item is the approved design. Ask the user nothing. A question you would ask goes into the stuck note instead.
+One iteration takes one queue item to `main`, or sets it aside as stuck. The user is on the loop, not in it: they refined every queue item with `/brain:refine`, so the item is the approved design. Ask the user nothing. A question you would ask goes into the stuck note instead.
 
-**Run this session in auto mode.** The plugin grants no permissions. A permission prompt halts the loop until the user answers it.
+This session is the **orchestrator**. It decides, dispatches and checks. It never edits code, never runs the test suite and never reads a diff. One **builder** subagent per item does that work, and fresh **reviewer** subagents check it. Each of them answers with a short report in a fixed format, and you decide from the report alone. Wait for each report before the next step; one subagent works at a time. That keeps this session's context small over many iterations.
+
+**Run this session in auto mode.** The plugin grants no permissions, and subagents inherit the session's mode. A permission prompt halts the loop until the user answers it.
 
 ## Rules
+
+These apply to the orchestrator and go verbatim into every builder brief.
 
 - Work only in worktrees under `.factory/` cut from `origin/main`. Never edit, commit or switch branches in the main checkout: a refine session may be working there.
 - Every change reaches `origin` as a single commit pushed to `main`. Never push a `factory/*` branch, never force-push, never skip hooks, never rewrite `main`.
@@ -22,41 +26,83 @@ One iteration builds one queue item and pushes it to `main`, or sets it aside as
 Each step ends on a condition you can check.
 
 1. **Sync.** Run `git fetch origin`. Add `.factory/` to `.git/info/exclude` if it is missing. Done when `origin/main` is current.
-2. **CI.** Run `gh run list --branch main --limit 1 --json conclusion,databaseId,name,headSha`. If it failed and no queue file on `origin/main` names its run id, write a defect item `000-ci-<runid>.md` with `done when: the CI run on main passes`, naming the run and its first failing job. Push it with the note procedure below. Skip this step if `gh` is missing or the call fails. Done when no unrecorded red run is left.
+2. **CI.** Run `gh run list --branch main --limit 1 --json conclusion,databaseId,name,headSha`. If it failed and no queue file on `origin/main` names its run id, write a defect item `000-ci-<runid>.md` with `done when: the CI run on main passes`, naming the run and its first failing job (`gh run view <id> --json jobs`). Push it with the note procedure. Skip this step if `gh` is missing or the call fails. Done when no unrecorded red run is left.
 3. **Pick.** List the queue with `git ls-tree --name-only origin/main .brain/queue/` and take the lowest-named `*.md`. If there is none, report "queue empty", end the iteration, and schedule the next wake-up about 30 minutes out. Done when you have an item, or have ended the iteration.
-4. **Worktree.** Let `<name>` be the file name without `.md`. If the branch `factory/<name>` already exists from a crashed run, attach it with `git worktree add .factory/<name> factory/<name>`. Otherwise create it with `git worktree add .factory/<name> -b factory/<name> origin/main`. Install dependencies the way the repo's README, CLAUDE.md or CI config says. Done when the worktree exists and its dependencies are installed.
-5. **Baseline.** Run the repo's test suite in the worktree, found the same way. If it fails before you change anything, push a defect item `000-red-suite.md` with the note procedure, remove the worktree, and end the iteration. The item stays queued behind the defect. Done when the suite passes on the untouched worktree.
-6. **Load.** Read the item, its spec, and `.brain/decisions.md`, `principles.md`, `glossary.md` and the `rubrics/` that apply. Search the code for anything that already does part of the job. Done when you can say what exists and what the item adds.
-7. **Loop by kind.** Repeat the loop until its last step passes:
-   - feature: **Plan → Build → Validate.** Validate passes when the item's "done when" check and the whole suite pass.
-   - defect: **Reproduce → Fix → Retest.** Reproduce means a test that fails because of the defect. Retest passes when that test and the whole suite pass.
-
-   For each phase, use an installed skill that covers it:
-   - Plan: superpowers `writing-plans`, or plan inline for a small item.
-   - Build: Pocock `tdd`, or superpowers `test-driven-development`.
-   - Reproduce: Pocock `diagnosing-bugs`, or superpowers `systematic-debugging`.
-
-   The queue item counts as the approved design and the approved test boundaries for any skill that asks for approval. Commit freely on the `factory/<name>` branch.
-
-   A round makes progress when more of the check or the suite passes than in the round before, or the failure moves to a new cause. After 3 rounds without progress, go to **Stuck**. Done when the loop's last step passes.
-8. **Review.** Run the reviewers in this order. Each runs in a fresh subagent, given the worktree path, the range `origin/main..HEAD`, the item file and its spec:
+4. **Worktree.** Let `<name>` be the file name without `.md`. If the branch `factory/<name>` already exists from a crashed run, attach it with `git worktree add .factory/<name> factory/<name>` and note that this is a recovery. Otherwise run `git worktree add .factory/<name> -b factory/<name> origin/main`. Done when the worktree exists.
+5. **Builder.** If a builder named `build-<name>` from this session still answers, use it. Otherwise start one with the Agent tool: `subagent_type: general-purpose`, `name: build-<name>`, and the prompt from **Builder brief** below, filled in. On a recovery, add "Read the commits on `factory/<name>` before the baseline; they are an earlier builder's work." Done when you hold the builder's baseline report.
+   - `red-baseline`: write `000-red-suite.md` with the note procedure (`kind: defect`, `done when: the suite passes on origin/main`, the `cause` line as its text), run `git worktree remove .factory/<name>`, delete the branch if it has no commits beyond `origin/main`, and end the iteration. The item stays queued behind the defect.
+6. **Rounds.** Send `round` to the builder with SendMessage until a round report says `status: pass`. Compare each report with the one before: the round made progress when `suite` passes more tests, or `cause` changed. After 3 rounds in a row without progress, go to **Stuck**. Done when a report says `pass`.
+7. **Review.** Run the reviewers in this order, each as a fresh subagent (`general-purpose`) with the prompt from **Reviewer brief**, one at a time:
    1. `mattpocock-skills:code-review`.
    2. `ponytail:ponytail-review`, always, even if the first reviewer found problems.
    3. Claude Code's built-in `code-review` at its default level, never max or ultra, and only if the first two had no findings.
 
-   Skip a reviewer that is not installed. Critical or Important findings from any reviewer send the item back into step 7 for one more round, with all findings at once. If review fails a second time, go to **Stuck**. Done when the reviewers that ran report no Critical or Important findings.
-9. **Ship.** In the worktree:
-   1. `git rebase origin/main`, then `git reset --soft origin/main`, so the branch becomes one change on top of `main`.
-   2. `git rm .brain/queue/<name>.md`. For a feature, add a dated line to the top of `.brain/capabilities.md`.
-   3. Add a `## <title>` entry to `.brain/journal/<today>.md`: what shipped, and anything learned.
-   4. Commit once, following the repo's commit-message conventions.
-   5. Run the commands the repo's CI config runs, then `git push origin HEAD:main`, chained with `&&`.
+   Skip a reviewer whose skill is not installed. If any report lists Critical or Important findings, send them all to the builder in one message, `fix: <the finding lines>`, take its round report, and run the reviewers again from the top. If review fails a second time, go to **Stuck**. Done when the reviewers that ran report no Critical or Important findings.
+8. **Ship.** Send `ship` to the builder. On `pushed: <sha>`, run `git fetch origin` and check that `git log origin/main -1 --format=%h` matches it. Then run `git worktree remove .factory/<name>` and `git branch -D factory/<name>`. On `failed:`, go to **Stuck** with that reason. Done when `origin/main` shows the commit and the worktree is gone.
 
-   If the push is rejected, run `git fetch origin && git rebase origin/main`, rerun the CI commands, and push again. Then remove the worktree and delete the `factory/<name>` branch. Done when `git log origin/main -1` shows the commit.
+Then go to **Before the next iteration**.
+
+## Builder brief
+
+Fill in the placeholders and send it as the builder's prompt:
+
+```
+You are the builder for one factory queue item. The orchestrator reads only your reports, so end every reply with exactly the report format named for that request, and nothing after it.
+
+Worktree: <absolute path to .factory/<name>>, branch factory/<name>.
+Item: .brain/queue/<name>.md in the worktree. Spec: <path or none>.
+
+<the Rules section of the factory skill, verbatim>
+- Commit freely on factory/<name>. Never push until you get "ship".
+- The queue item is the approved design and the approved test boundaries for any skill that asks for approval. Ask nobody anything.
+
+Now: install dependencies the way the repo's README, CLAUDE.md or CI config says. Read the item, its spec, and .brain/decisions.md, principles.md, glossary.md and the rubrics/ that apply. Search the code for anything that already does part of the job. Run the repo's test suite, found the same way, on the untouched worktree. Report:
+
+  status: ready | red-baseline
+  check: <the done-when check's result now, one line>
+  suite: <passed>/<total>
+  cause: <first failing cause on the untouched worktree, one line, or "none">
+  head: <short sha>
+
+Later messages from the orchestrator are one of:
+
+- "round": one round of the loop for the item's kind.
+  feature: Plan -> Build -> Validate. Plan with superpowers writing-plans or inline for a small item; build test-first with Pocock tdd or superpowers test-driven-development.
+  defect: Reproduce -> Fix -> Retest. Reproduce means a test that fails because of the defect; use Pocock diagnosing-bugs or superpowers systematic-debugging.
+  Use whichever of those skills is installed. Then run the item's done-when check and the whole suite. Report:
+  status: pass | fail
+  check: <done-when result, one line>
+  suite: <passed>/<total>
+  cause: <first failing cause, one line, or "none">
+  head: <short sha>
+- "fix: <finding lines>": one round that answers every finding, then the round report above.
+- "ship":
+  1. git fetch origin && git rebase origin/main, then git reset --soft origin/main, so the branch is one change on top of main.
+  2. git rm .brain/queue/<name>.md. For a feature, add a dated line to the top of .brain/capabilities.md.
+  3. Add a "## <title>" entry to .brain/journal/<today>.md: what shipped, and anything learned.
+  4. Commit once, following the repo's commit-message conventions.
+  5. Run the commands the repo's CI config runs, then git push origin HEAD:main, chained with &&.
+  On a rejected push: git fetch origin && git rebase origin/main, rerun the CI commands, push again. Report:
+  pushed: <short sha>   or   failed: <one-line reason>
+- "commit what is left": commit everything on factory/<name> so the worktree is clean. Report:
+  head: <short sha>
+```
+
+## Reviewer brief
+
+```
+Review one change with the <reviewer skill> skill. Change nothing.
+Worktree: <absolute path>. Range: origin/main..HEAD. Item: .brain/queue/<name>.md. Spec: <path or none>.
+The item and its spec are what the change was meant to do. Check it against them and against .brain/rubrics/ and .brain/principles.md.
+End your reply with exactly:
+  findings: none
+or one line per finding:
+  <Critical|Important|Minor> <file>:<line> <one-line summary>
+```
 
 ## Stuck
 
-Commit whatever is left on `factory/<name>`, then run `git worktree remove .factory/<name>`, without `--force`: the tree is clean. Keep the branch. With the note procedure, append `- [ ] <title> (stuck: <why, one line>; branch factory/<name>)` to the top of the backlog's items, delete the queue file, and add a journal line saying what was tried. Only this note reaches `main`, never the failed work. Done when the note is on `origin/main` and the next iteration can start.
+Send `commit what is left` to the builder, then run `git worktree remove .factory/<name>`, without `--force`: the tree is clean. Keep the branch. With the note procedure, append `- [ ] <title> (stuck: <why, one line>; branch factory/<name>)` to the top of the backlog's items, delete the queue file, and add a journal line saying what was tried. Take the why from the last round or review report. Only this note reaches `main`, never the failed work. Done when the note is on `origin/main` and the next iteration can start.
 
 ## Note procedure
 

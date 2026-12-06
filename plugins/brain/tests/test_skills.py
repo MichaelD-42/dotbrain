@@ -28,9 +28,10 @@ class SkillsTest(unittest.TestCase):
         for name, meta in found.items():
             self.assertEqual(meta.get("name"), name)
             self.assertTrue(meta.get("description"), name)
-        # The user starts these two; the model must not run them on its own.
-        for name in ("refine", "factory"):
-            self.assertEqual(found[name].get("disable-model-invocation"), "true", name)
+        # The user starts refine; the model must not run it on its own.
+        self.assertEqual(found["refine"].get("disable-model-invocation"), "true")
+        # /loop re-invokes its prompt through the Skill tool, which refuses a skill with this flag.
+        self.assertNotIn("disable-model-invocation", found["factory"])
 
 
 if __name__ == "__main__":

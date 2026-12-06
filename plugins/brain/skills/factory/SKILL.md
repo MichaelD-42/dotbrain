@@ -1,7 +1,6 @@
 ---
 name: factory
 description: Use only when started as `/loop /brain:factory` - builds the next `.brain/queue/` item, reviews it and pushes it to main without asking the user
-disable-model-invocation: true
 ---
 
 # Factory

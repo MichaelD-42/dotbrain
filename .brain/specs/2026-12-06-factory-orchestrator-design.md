@@ -69,7 +69,7 @@ Run the 0.7.0 smoke run again, this time with Pocock's skills installed. A scrat
 - The builder ships, not the orchestrator, because Ship runs the CI commands and their output is long.
 - Builders inherit the session's model. Nothing pins a cheaper model.
 - Builders run in the foreground, one at a time. Parallel items stay a non-goal.
-- The worktree stays the orchestrator's job, not the Agent tool's `isolation: worktree`, because Stuck and Recovery rely on the branch name `factory/<name>`.
+- Revised 2026-12-06 after the smoke run: the Agent tool creates each builder's worktree (`isolation: "worktree"`), and the builder switches it to `factory/<name>`. In the sandbox, `git worktree add` worktrees are read-only, so nobody could commit in them. Notes also go through an isolated subagent. A probe showed that commits, branch renames and SendMessage resumes all work in such a worktree.
 
 ## Unverified
 

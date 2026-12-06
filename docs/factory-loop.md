@@ -59,7 +59,7 @@ There are no pull requests. The review inside the loop does that job, and a PR w
 
 ## Worktrees and shipping
 
-Each item is built in its own git worktree under `.factory/`, on a local branch `factory/<NNN>-<slug>` cut from `origin/main`. The main checkout is never touched, so a refine session can work there at the same time.
+Each item is built in its own git worktree, on a local branch `factory/<NNN>-<slug>` cut from `origin/main`. The Agent tool creates the worktree for the builder (`isolation: "worktree"`, under `.claude/worktrees/`), because Claude Code's sandbox lets a session write only to worktrees it created itself. The main checkout is never touched, so a refine session can work there at the same time.
 
 - **Ship:** the branch becomes one commit on top of `origin/main`. It includes the deleted queue file, a `capabilities.md` line for a feature, and a journal entry. The factory runs your CI commands, then pushes to `main`. A rejected push means a rebase, a rerun and a new push, never a force-push.
 - **Stuck:** the branch stays for you to inspect. Only the note (a backlog line naming the branch, plus a journal line) reaches `main`.

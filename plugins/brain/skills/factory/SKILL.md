@@ -68,9 +68,9 @@ Now: run git fetch origin. If the branch factory/<name> exists, run git switch f
 Later messages from the orchestrator are one of:
 
 - "round": one round of the loop for the item's kind.
-  feature: Plan -> Build -> Validate. Plan with superpowers writing-plans or inline for a small item; build test-first with Pocock tdd or superpowers test-driven-development.
-  defect: Reproduce -> Fix -> Retest. Reproduce means a test that fails because of the defect; use Pocock diagnosing-bugs or superpowers systematic-debugging.
-  Use whichever of those skills is installed. Then run the item's done-when check and the whole suite. Report:
+  feature: Plan -> Build -> Validate. Plan with superpowers:writing-plans, or inline for a small item. For the build, invoke mattpocock-skills:tdd with the Skill tool, or superpowers:test-driven-development if that one is not installed.
+  defect: Reproduce -> Fix -> Retest. Reproduce means a test that fails because of the defect. Invoke mattpocock-skills:diagnosing-bugs with the Skill tool, or superpowers:systematic-debugging if that one is not installed.
+  Do not build or debug by hand instead; work by hand only if neither skill is installed. Then run the item's done-when check and the whole suite. Report:
   status: pass | fail
   check: <done-when result, one line>
   suite: <passed>/<total>

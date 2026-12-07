@@ -36,10 +36,13 @@ Long sessions and loops may never end, and compaction drops what wasn't written,
 Ticked lines piled up in the backlog and the distill prompt, and git history already keeps them. What the project can do now is worth one read, so `capabilities.md` holds a dated line per shipped capability, newest first, like a changelog. Lost: the done list in the backlog itself, and a second file the skill has to remember to write.
 
 ## 2026-12-05: The factory ships to trunk after its own review, with no pull requests
-Reviews already run inside the loop (Pocock, then ponytail, then Claude Code's `code-review` when both are clean), the suite and the CI commands gate the push, and a red CI run becomes a defect item. A pull request would only add a wait for a human or a second agent. Lost: a merge button per change; the user steers through the queue instead.
+Reviews already run inside the loop (every review skill, ponytail last), the suite and the CI commands gate the push, and a red CI run becomes a defect item. A pull request would only add a wait for a human or a second agent. Lost: a merge button per change; the user steers through the queue instead.
 
 ## 2026-12-05: Queue items are one file each, built in a worktree each
 A refined item needs room for its exit check and spec link, and one file per item lets parallel factory sessions later claim work without merge conflicts. A worktree per item keeps the main checkout free for a refine session, and lets a stuck item keep its branch for inspection. Lost: a one-line queue, and a little disk space and dependency install per item.
 
 ## 2026-12-06: The factory session orchestrates; one resumed builder subagent per item does the work
 A `/loop` session that builds every item itself fills its context with code, test output and findings, and it runs for hours. The orchestrator now never edits, tests or reads diffs. A builder subagent per item, resumed with SendMessage, runs the baseline, the rounds, the fixes and the ship, and it reports in fixed lines. Lost: the orchestrator seeing the code it ships; a subagent pushes to `main`.
+
+## 2026-12-07: Factory review runs every review skill, ponytail last, and Minor findings never block
+The user wants every model-invoked skill used when building, testing and reviewing, and review to end once the last reviewer, ponytail, finds only optional issues. The built-in `code-review` used to run only after two clean reviews, so a single Minor finding skipped it. Lost: some cost per pass, and Minor findings ship unfixed. Replaces: the reviewer order in "The factory ships to trunk after its own review, with no pull requests".

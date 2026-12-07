@@ -47,12 +47,13 @@ Only refine writes queue files, and only with you. That makes the queue item the
 ## Three lines of defence
 
 1. **The test suite**, inside the loop. An item can't leave its loop while the suite is red.
-2. **Review**, after the loop. Reviewers run in escalation order, each in a fresh subagent:
+2. **Review**, after the loop. Every review pass runs these reviewers in order, each in a fresh subagent:
    1. Pocock's `code-review` (standards and spec).
-   2. ponytail's `ponytail-review`, always.
-   3. Claude Code's built-in `code-review`, only when the first two found nothing.
+   2. Claude Code's built-in `code-review`.
+   3. Any other review skill the session lists that changes no file, such as `security-review` or the repo's own architecture standard.
+   4. ponytail's `ponytail-review`, always last.
 
-   A reviewer that isn't installed is skipped. Critical or Important findings send the item back into its loop once, with all findings at once.
+   A reviewer that isn't installed is skipped. Critical or Important findings send the item back into its loop once, with all findings at once. Minor findings are optional and never block: review is done when a pass ends with ponytail and nothing Critical or Important.
 3. **CI.** Before the push, the factory runs the commands your CI config runs. After the push, the remote CI run confirms. A red run on `main` becomes the first defect item in the queue.
 
 There are no pull requests. The review inside the loop does that job, and a PR would only add a wait for a human or another agent.

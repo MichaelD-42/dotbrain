@@ -12,6 +12,17 @@ SCRIPTS = Path(__file__).resolve().parents[1] / "skills/brain/scripts"
 sys.path.insert(0, str(SCRIPTS))
 import distill  # noqa: E402
 
+
+def stub_claude(bin_, body):
+    """A fake claude on PATH that runs this Python body: a sh wrapper on POSIX, a .cmd wrapper on Windows."""
+    (bin_ / "claude.py").write_text(body + "\n", encoding="utf-8")
+    run = f'"{sys.executable}" "{bin_ / "claude.py"}"'
+    if os.name == "nt":
+        (bin_ / "claude.cmd").write_text(f"@{run} %*\n")
+    else:
+        (bin_ / "claude").write_text(f'#!/bin/sh\nexec {run} "$@"\n')
+        (bin_ / "claude").chmod(0o755)
+
 NOW = datetime(2026, 11, 28, 12, tzinfo=timezone.utc)
 
 
@@ -205,13 +216,13 @@ class AutoDistillTest(unittest.TestCase):
         for d in (self.root, home / ".claude/projects", bin_):
             d.mkdir(parents=True)
         # Stub claude: never reached with no transcripts, but guards against a real call.
-        (bin_ / "claude").write_text('#!/bin/sh\necho \'{"result": "[]"}\'\n')
-        (bin_ / "claude").chmod(0o755)
+        stub_claude(bin_, 'print(\'{"result": "[]"}\')')
         self.env = {
             **os.environ,
             "CLAUDE_PROJECT_DIR": str(self.root),
             "HOME": str(home),
-            "PATH": f"{bin_}:{os.environ['PATH']}",
+            "USERPROFILE": str(home),  # Path.home() on Windows
+            "PATH": f"{bin_}{os.pathsep}{os.environ['PATH']}",
         }
         self.env.pop("BRAIN_DISTILL_CHILD", None)
         self.brain("init")
@@ -334,7 +345,7 @@ class ConsistencyTest(unittest.TestCase):
             [sys.executable, str(SCRIPTS / "distill.py"), "--dry-run"],
             capture_output=True,
             text=True,
-            env={**os.environ, "CLAUDE_PROJECT_DIR": str(self.root), "HOME": str(home)},
+            env={**os.environ, "CLAUDE_PROJECT_DIR": str(self.root), "HOME": str(home), "USERPROFILE": str(home)},
         )
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("(no new prompts", r.stdout)
@@ -363,6 +374,7 @@ class CliTest(unittest.TestCase):
             **os.environ,
             "CLAUDE_PROJECT_DIR": str(self.root),
             "HOME": str(self.home),
+            "USERPROFILE": str(self.home),
         }
         env.pop("BRAIN_DISTILL_CHILD", None)  # as when run by hand
         if path:
@@ -399,11 +411,9 @@ class CliTest(unittest.TestCase):
         # Run by hand, the nested claude -p would otherwise fire the Stop nudge and start another distill.
         bin_ = self.root / "bin"
         bin_.mkdir()
-        (bin_ / "claude").write_text(
-            f'#!/bin/sh\necho "$BRAIN_DISTILL_CHILD" > {self.root}/child\necho \'{{"result": "[]"}}\'\n'
-        )
-        (bin_ / "claude").chmod(0o755)
-        r = self.run_distill(path=f"{bin_}:{os.environ['PATH']}")
+        child = str(self.root / "child")
+        stub_claude(bin_, f"import os, pathlib\npathlib.Path({child!r}).write_text(os.environ.get('BRAIN_DISTILL_CHILD', ''))\nprint('{{\"result\": \"[]\"}}')")
+        r = self.run_distill(path=f"{bin_}{os.pathsep}{os.environ['PATH']}")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual((self.root / "child").read_text().strip(), "1")
 
@@ -428,7 +438,7 @@ class CliTest(unittest.TestCase):
         t = self.home / ".claude/projects/a/s1.jsonl"
         t.parent.mkdir(parents=True)
         t.write_text(json.dumps(human("naïve → fix", str(self.root))) + "\n", encoding="utf-8")
-        env = {**os.environ, "CLAUDE_PROJECT_DIR": str(self.root), "HOME": str(self.home), **ascii_locale}
+        env = {**os.environ, "CLAUDE_PROJECT_DIR": str(self.root), "HOME": str(self.home), "USERPROFILE": str(self.home), **ascii_locale}
         r = subprocess.run(
             [sys.executable, str(SCRIPTS / "distill.py"), "--dry-run", "--days", "36500"],
             capture_output=True, env={**env, "PYTHONIOENCODING": "utf-8"},
@@ -460,7 +470,7 @@ class CliTest(unittest.TestCase):
         path = distill.write_proposals(
             self.root, [{"kind": "conflict", "target": "backlog.md"}], "2026-11-28"
         )
-        self.assertIn("conflict → backlog.md", path.read_text())
+        self.assertIn("conflict → backlog.md", path.read_text(encoding="utf-8"))
 
 
 class RenderTest(unittest.TestCase):

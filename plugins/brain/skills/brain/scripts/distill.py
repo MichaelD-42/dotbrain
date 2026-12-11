@@ -12,6 +12,7 @@ corrections, preferences or quality bars worth keeping. Writes them to
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
@@ -176,7 +177,8 @@ def parse_proposals(text):
 
 def claude_cmd(model):
     """A tool-less `claude -p` that leaves no transcript, so the next run doesn't distill this one."""
-    return ["claude", "-p", "--model", model, "--output-format", "json", "--tools", "", "--no-session-persistence"]
+    # which() honours PATHEXT, so a claude.cmd launcher on Windows is found too.
+    return [shutil.which("claude") or "claude", "-p", "--model", model, "--output-format", "json", "--tools", "", "--no-session-persistence"]
 
 
 def write_proposals(root, proposals, date):

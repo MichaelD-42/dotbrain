@@ -96,6 +96,9 @@ def digest(b):
         sections.append(("Principles (.brain/principles.md)", p))
     if backlog := open_backlog(b):
         sections.append(("Open backlog", capped(backlog, CAPS["backlog"])))
+    # Sorted by name, the order the factory builds them in.
+    if queued := [f"{p.stem}: {next(iter(headings(p, '# ')), p.stem)}" for p in sorted((b / "queue").glob("*.md"))]:
+        sections.append(("Queued for the factory, next first", queued))
     for day in sorted((b / "journal").glob("*.md"))[-CAPS["journal_days"] :][::-1]:
         if h := headings(day):
             sections.append((f"Journal {day.stem}", h))

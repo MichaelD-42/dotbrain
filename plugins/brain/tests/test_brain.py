@@ -1,6 +1,5 @@
 import json
 import os
-import pty
 import subprocess
 import sys
 import tempfile
@@ -30,6 +29,8 @@ ASCII_LOCALE = {"LC_ALL": "C", "PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0"}
 
 def run_in_terminal(root, *args, **extra):
     """Run with an interactive terminal as stdin, where no input ever arrives."""
+    import pty  # POSIX only
+
     master, tty = pty.openpty()
     try:
         return run(root, *args, stdin=tty, **extra)
@@ -49,7 +50,7 @@ class BrainCase(unittest.TestCase):
     def write(self, rel, text):
         p = self.root / rel
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(text)
+        p.write_text(text, encoding="utf-8")
 
     def context(self):
         out = run(self.root, "context", input="", BRAIN_DISTILL_CHILD="1").stdout
@@ -155,6 +156,17 @@ class ContextTest(BrainCase):
         (self.root / ".brain/principles.md").unlink()
         self.assertNotIn("Principles", self.context())
 
+    def test_digest_lists_queued_titles_in_factory_order(self):
+        run(self.root, "init")
+        self.write(".brain/queue/002-mul.md", "# Add multiplication\nkind: feature\n")
+        self.write(".brain/queue/001-sub.md", "# Add subtraction\nkind: feature\n")
+        ctx = self.context()
+        self.assertIn("Queued for the factory, next first:\n- 001-sub: Add subtraction\n- 002-mul: Add multiplication", ctx)
+        self.assertNotIn(".gitkeep", ctx)
+        for p in (self.root / ".brain/queue").glob("*.md"):
+            p.unlink()
+        self.assertNotIn("Queued for the factory", self.context())
+
     def test_hidden_eval_folders_not_listed(self):
         run(self.root, "init")
         self.write(".brain/evals/real/README.md", "# Real: measures x\n")
@@ -210,6 +222,7 @@ class BannerTest(BrainCase):
         self.assertNotIn("systemMessage", out)
         self.assertIn("additionalContext", out["hookSpecificOutput"])
 
+    @unittest.skipIf(os.name == "nt", "no pty on Windows")
     def test_terminal_run_does_not_wait_for_stdin(self):
         self.write(".brain/backlog.md", "- [ ] a\n")
         r = run_in_terminal(self.root, "context", BRAIN_DISTILL_CHILD="1")
@@ -319,6 +332,7 @@ class NudgeTest(BrainCase):
         self.journal(self.T - 100)
         self.assertIsNone(self.nudge(BRAIN_DISTILL_CHILD="1"))
 
+    @unittest.skipIf(os.name == "nt", "no pty on Windows")
     def test_terminal_run_does_not_wait_for_stdin(self):
         self.journal(self.T - 100)
         r = run_in_terminal(self.root, "nudge")

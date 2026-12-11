@@ -79,7 +79,7 @@ Each item lands on `main` as a single commit that passed the suite, so `main` st
 
 You never get asked, but you can always see and steer:
 
-- **See:** `git log` on `main`, today's journal, `capabilities.md`, and stuck lines in the backlog.
+- **See:** `git log` on `main`, today's journal, `capabilities.md`, and stuck lines in the backlog. Each item's journal entry ends with a `factory:` line counting its rounds and fix rounds. To compare loops, run `python3 <plugin>/skills/factory/scripts/factory_runs.py ~/.claude/projects/<project dir> --since <date>`: it lists each subagent's skills, how many source edits followed a red test run, each reviewer's findings by severity, and tokens per role.
 - **Steer:** reorder, edit or delete queue files in a refine session. The factory reads the queue fresh from `origin` each iteration.
 - **Stop:** end the `/loop`.
 

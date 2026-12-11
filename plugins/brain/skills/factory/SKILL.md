@@ -25,13 +25,13 @@ These apply to the orchestrator and go verbatim into every builder brief.
 
 Each step ends on a condition you can check.
 
-1. **Sync.** Run `git fetch origin`. Add `.claude/worktrees/` to `.git/info/exclude` if it is missing. Done when `origin/main` is current.
+1. **Sync.** Run `git fetch origin`. Add `.claude/worktrees/` to `.git/info/exclude` if it is missing. Run `git worktree prune`. For each other worktree under `.claude/worktrees/` that no live subagent of this session uses: if `git worktree list --porcelain` shows it locked by a process that no longer runs, run `git worktree unlock <path>`; then run `git worktree remove <path>`, without `--force`, and `git branch -D` its `worktree-agent-*` branch once the worktree is gone. Leave a worktree that is locked by a running process or that `remove` refuses, and name it in this iteration's report. Done when `origin/main` is current and no removable worktree is left.
 2. **CI.** Run `gh run list --branch main --limit 1 --json conclusion,databaseId,name,headSha`. If it failed and no queue file on `origin/main` names its run id, write a defect item `000-ci-<runid>.md` with `done when: the CI run on main passes`, naming the run and its first failing job (`gh run view <id> --json jobs`). Push it with the note procedure. Skip this step if `gh` is missing or the call fails. Done when no unrecorded red run is left.
 3. **Pick.** List the queue with `git ls-tree --name-only origin/main .brain/queue/` and take the lowest-named `*.md`. If there is none, report "queue empty", end the iteration, and schedule the next wake-up about 30 minutes out. Done when you have an item, or have ended the iteration.
 4. **Recovery check.** Let `<name>` be the file name without `.md`. If the branch `factory/<name>` already exists, this is a recovery from a crashed run. If `git worktree list` shows a worktree holding that branch and no builder named `build-<name>` from this session answers, run `git worktree remove <its path>`, without `--force`. If that refuses, go to **Stuck** with the why "a stale worktree <path> holds factory/<name>". Done when no worktree holds `factory/<name>`, or a live builder does.
 5. **Builder.** If a builder named `build-<name>` from this session still answers, use it. Otherwise start one with the Agent tool: `subagent_type: general-purpose`, `name: build-<name>`, `isolation: "worktree"`, and the prompt from **Builder brief** below, filled in. Done when you hold the builder's baseline report. Keep its `worktree:` path.
    - `red-baseline`: write `000-red-suite.md` with the note procedure (`kind: defect`, `done when: the suite passes on origin/main`, the `cause` line as its text), run `git worktree remove <the builder's worktree>`, delete the branch if `git diff --quiet origin/main factory/<name>` shows no change (its only commit is the empty start commit), and end the iteration. The item stays queued behind the defect.
-6. **Rounds.** Send `round` to the builder with SendMessage until a round report says `status: pass`. On `status: needs-approval`, go to **Stuck** with its `cause` line as the why: only the user can approve a departure from the item or its spec. A round report does not count when its `skills` line names no test-first skill (for a feature) or no debugging skill (for a defect) while one is in your skill listing, or when `suite` has more tests than the report before but `red` says none: send `round: invoke the skills the brief names with the Skill tool, and see each new test fail before its code` instead. Compare each report with the one before: the round made progress when `suite` passes more tests, or `cause` changed. After 3 rounds in a row without progress, go to **Stuck**. Done when a report says `pass`.
+6. **Rounds.** Send `round` to the builder with SendMessage until a round report says `status: pass`. On `status: needs-approval`, go to **Stuck** with its `cause` line as the why: only the user can approve a departure from the item or its spec. A round report does not count when its `skills` line names no test-first skill (for a feature) or no debugging skill (for a defect) while one is in your skill listing, or when `suite` has more tests than the report before but `red` says none, or when it says `status: pass` with a `mutants` count above 0 surviving: send `round: invoke the skills the brief names with the Skill tool, see each new test fail before its code, and leave no surviving mutant` instead. Compare each report with the one before: the round made progress when `suite` passes more tests, or `cause` changed. After 3 rounds in a row without progress, go to **Stuck**. Done when a report says `pass`.
 7. **Review.** The first pass runs these reviewers in this order, one at a time, each as a fresh subagent (`general-purpose`, `isolation: "worktree"`) with the prompt from **Reviewer brief**. After each report, run `git worktree remove <its worktree>`, then `git branch -D <its branch>`:
    1. `mattpocock-skills:code-review`.
    2. Claude Code's built-in `code-review` at its default level, never max or ultra.
@@ -58,6 +58,8 @@ Item: .brain/queue/<name>.md in the worktree. Spec: <path or none>.
 - The queue item is the approved design and the approved test boundaries for any skill that asks for approval. Ask nobody anything.
 - Build what the item and its spec state: every value, wording, rule and position. A number on the item's Tunable line is yours to set inside its range, against the bar that line names; outside the range is a departure. If a test or a measurement shows the item cannot be met as written, do not change it yourself and do not record the change as a decision: commit your work and answer the round with status: needs-approval, giving in cause what would depart and the measurement that shows why.
 - Before you write the code that makes a test pass, run that test and see it fail for the reason it names: an assertion about the missing behaviour, not an import error, a typo or a timeout. A test you never saw fail proves nothing.
+- A test that fails in the full suite counts as red only after it also fails when run alone. If it passes alone three times, it is a flake: leave it out of cause and name it on the flaky line.
+- If the repo has mutation testing (a mutation script, or a Stryker or mutmut config), run it on the files you changed after the suite passes. A surviving mutant in a line you changed counts like a failing test: kill it with a test that fails for the behaviour the mutant broke, or delete the code the mutant shows is not needed.
 
 Now: run git fetch origin. If the branch factory/<name> exists, run git switch factory/<name> and read its commits first: they are an earlier builder's work. Otherwise run git switch --no-track -c factory/<name> origin/main (tracking writes .git/config, which the sandbox blocks). Then delete the branch your worktree was created on (git branch -D <it>). If factory/<name> has no commits beyond origin/main, run git commit --allow-empty -m "factory: start <name>": the Agent tool deletes a worktree that has no commits and no changes when you stop, and ship squashes this commit away. Then install dependencies the way the repo's README, CLAUDE.md or CI config says. Read the item, its spec, and .brain/decisions.md, principles.md, glossary.md and the rubrics/ that apply. Search the code for anything that already does part of the job. Run the repo's test suite, found the same way, on the untouched worktree.
 
@@ -75,7 +77,7 @@ Later messages from the orchestrator are one of:
 - "round": one round of the loop for the item's kind.
   feature: Plan -> Build -> Validate. Plan with superpowers:writing-plans if it is listed, or inline for a small item. For the build, invoke mattpocock-skills:tdd, or superpowers:test-driven-development if that one is not listed.
   defect: Reproduce -> Fix -> Retest. Reproduce means a test that fails because of the defect. Invoke mattpocock-skills:diagnosing-bugs, or superpowers:systematic-debugging if that one is not listed.
-  Then run the item's done-when check and the whole suite. Report:
+  Then run the item's done-when check, the whole suite, and mutation testing on the files you changed. Report:
   status: pass | fail | needs-approval
   check: <done-when result, one line>
   suite: <passed>/<total>
@@ -83,11 +85,13 @@ Later messages from the orchestrator are one of:
   head: <short sha>
   skills: <every skill you invoked this round, comma-separated, or "none">
   red: <each test you added or changed this round and the failure it showed before its code, separated by "; ", or "none">
+  mutants: <surviving mutants in lines you changed>/<mutants in lines you changed>, or "no tool"
+  flaky: <each test that failed in the suite but passed alone three times, separated by "; ", or "none">
 - "fix: <finding lines>": one round that answers every finding, with the same skills, then the round report above.
 - "ship": invoke brain:brain before step 2.
   1. git fetch origin && git rebase origin/main, then git reset --soft origin/main, so the branch is one change on top of main.
-  2. git rm .brain/queue/<name>.md. For a feature, add a dated line to the top of .brain/capabilities.md.
-  3. Add a "## <title>" entry to .brain/journal/<today>.md: what shipped, and anything learned.
+  2. git rm .brain/queue/<name>.md. For a feature, add a dated line to the top of .brain/capabilities.md. For each test you reported as flaky, add a backlog line at the top: the test, how often it failed and passed, and the item that met it.
+  3. Add a "## <title>" entry to .brain/journal/<today>.md: what shipped, and anything learned. End it with the line `factory: <rounds> rounds, <fix rounds> fix rounds, review <first pass | fix check>`.
   4. Commit once, following the repo's commit-message conventions.
   5. Run the commands the repo's CI config runs, then git push origin HEAD:main, chained with &&.
   On a rejected push: git fetch origin && git rebase origin/main, rerun the CI commands, push again.
@@ -118,7 +122,7 @@ and then:
 
 ## Stuck
 
-Send `commit what is left` to the builder, then run `git worktree remove <the builder's worktree>`, without `--force`: the tree is clean. Keep the branch. With the note procedure, append `- [ ] <title> (stuck: <why, one line>; branch factory/<name>)` to the top of the backlog's items, delete the queue file, and add a journal line saying what was tried. Take the why from the last round or review report. Only this note reaches `main`, never the failed work. Done when the note is on `origin/main` and the next iteration can start.
+Send `commit what is left` to the builder, then run `git worktree remove <the builder's worktree>`, without `--force`: the tree is clean. Keep the branch. With the note procedure, append `- [ ] <title> (stuck: <why, one line>; branch factory/<name>)` to the top of the backlog's items, delete the queue file, add a backlog line for each test the builder reported as flaky, and add a journal line saying what was tried, ending with `factory: <rounds> rounds, <fix rounds> fix rounds, stuck at <step>`. Take the why from the last round or review report. Only this note reaches `main`, never the failed work. Done when the note is on `origin/main` and the next iteration can start.
 
 ## Note procedure
 

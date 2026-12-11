@@ -2,6 +2,8 @@
 
 <!-- What the project can do now, like a changelog: `- YYYY-MM-DD: capability`, newest at the top. Add a line when work ships, typically the backlog item it closes. -->
 
+- 2026-12-11: The SessionStart digest lists the queued items' titles in the order the factory builds them; distill finds a `claude.cmd` on Windows (brain 0.8.6)
+- 2026-12-11: The factory clears leftover worktrees each iteration, counts a test as red only if it also fails alone, files flakes as backlog lines, treats a surviving mutant in changed lines as a failing test, ends each item's journal entry with a `factory:` line of rounds and fix rounds, and `factory_runs.py` summarises a loop from its transcripts (brain 0.8.6)
 - 2026-12-11: A factory builder commits before every report, so a crashed builder's work survives on its branch, and a queue item's `Tunable:` line lets the builder tune a number inside an agreed range without stopping for approval (brain 0.8.5)
 - 2026-12-06: `/loop /brain:factory` orchestrates: a builder subagent per item builds, fixes and ships it, reviewers run as fresh subagents, and the loop session's context grows only by short reports (brain 0.8.0)
 - 2026-12-05: `/brain:refine` turns backlog ideas into `.brain/queue/` items with the user, and `/loop /brain:factory` builds each item in a worktree, reviews it and pushes one commit to `main` (brain 0.7.0)

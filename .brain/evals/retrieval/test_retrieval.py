@@ -27,9 +27,7 @@ class JudgeTest(unittest.TestCase):
             self.assertIn(s, p)
 
     def test_parse_verdict(self):
-        self.assertTrue(
-            retrieval.parse_verdict('```json\n{"correct": true}\n```')["correct"]
-        )
+        self.assertTrue(retrieval.parse_verdict('```json\n{"correct": true}\n```')["correct"])
         with self.assertRaises(ValueError):
             retrieval.parse_verdict("yes")
 
@@ -58,9 +56,7 @@ class ScoreDirTest(unittest.TestCase):
                 retrieval.score_dir(results)
             j.assert_called_once_with(q, "ans")
             [row] = json.loads((results / "scores.json").read_text())
-        self.assertEqual(
-            (row["id"], row["correct"], row["why"]), (q["id"], False, "guessed")
-        )
+        self.assertEqual((row["id"], row["correct"], row["why"]), (q["id"], False, "guessed"))
         self.assertAlmostEqual(row["cost"], 0.11)
 
 
@@ -165,8 +161,10 @@ class RunErrorTest(unittest.TestCase):
             (results / "brain" / f"{q['id']}.jsonl").write_text("")  # the call died
             (results / "plugin" / f"{q['id']}.jsonl").write_text(stream(INIT_BRAIN, RESULT))
             verdict = {"correct": True, "why": "ok", "judge_cost": 0.01}
-            with mock.patch.object(retrieval, "judge", return_value=verdict) as j, \
-                    contextlib.redirect_stdout(io.StringIO()) as out:
+            with (
+                mock.patch.object(retrieval, "judge", return_value=verdict) as j,
+                contextlib.redirect_stdout(io.StringIO()) as out,
+            ):
                 retrieval.score_dir(results)
             rows = {r["arm"]: r for r in json.loads((results / "scores.json").read_text())}
         j.assert_called_once()
@@ -180,8 +178,10 @@ class RunErrorTest(unittest.TestCase):
             results = Path(d)
             (results / "plugin").mkdir()
             (results / "plugin" / f"{q['id']}.jsonl").write_text(stream(INIT_BRAIN, RESULT))
-            with mock.patch.object(retrieval, "judge", side_effect=RuntimeError("judge failed: boom")), \
-                    contextlib.redirect_stdout(io.StringIO()):
+            with (
+                mock.patch.object(retrieval, "judge", side_effect=RuntimeError("judge failed: boom")),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
                 retrieval.score_dir(results)
             [row] = json.loads((results / "scores.json").read_text())
         self.assertIn("judge failed", row["error"])

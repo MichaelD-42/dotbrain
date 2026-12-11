@@ -56,9 +56,7 @@ class BrainCase(unittest.TestCase):
         out = run(self.root, "context", input="", BRAIN_DISTILL_CHILD="1").stdout
         # Starting distill is AutoDistillTest's job; here it would race tearDown and, locally, call the real claude.
         self.assertFalse((self.root / ".brain/.distill-stamp").exists(), "context() started a distill run")
-        return (
-            json.loads(out)["hookSpecificOutput"]["additionalContext"] if out else None
-        )
+        return json.loads(out)["hookSpecificOutput"]["additionalContext"] if out else None
 
 
 class InitTest(BrainCase):
@@ -121,12 +119,8 @@ class ContextTest(BrainCase):
         self.write(".brain/journal/2026-11-01.md", "# 2026-11-01\n## ancient\n")
         self.write(".brain/journal/2026-11-27.md", "# 2026-11-27\n## yesterday\n")
         self.write(".brain/journal/2026-11-28.md", "# 2026-11-28\n## today\n")
-        self.write(
-            ".brain/rubrics/report.md", "# Report: leads with the answer\n- [ ] x\n"
-        )
-        self.write(
-            ".brain/evals/retrieval/README.md", "# Retrieval: run.py run, then score\n"
-        )
+        self.write(".brain/rubrics/report.md", "# Report: leads with the answer\n- [ ] x\n")
+        self.write(".brain/evals/retrieval/README.md", "# Retrieval: run.py run, then score\n")
         ctx = self.context()
         for s in (
             "rg --hidden",
@@ -161,7 +155,9 @@ class ContextTest(BrainCase):
         self.write(".brain/queue/002-mul.md", "# Add multiplication\nkind: feature\n")
         self.write(".brain/queue/001-sub.md", "# Add subtraction\nkind: feature\n")
         ctx = self.context()
-        self.assertIn("Queued for the factory, next first:\n- 001-sub: Add subtraction\n- 002-mul: Add multiplication", ctx)
+        self.assertIn(
+            "Queued for the factory, next first:\n- 001-sub: Add subtraction\n- 002-mul: Add multiplication", ctx
+        )
         self.assertNotIn(".gitkeep", ctx)
         for p in (self.root / ".brain/queue").glob("*.md"):
             p.unlink()
@@ -275,9 +271,7 @@ class NudgeTest(BrainCase):
         }
         if at:
             env["GIT_AUTHOR_DATE"] = env["GIT_COMMITTER_DATE"] = f"@{at} +0000"
-        subprocess.run(
-            ["git", *args], cwd=self.root, env=env, check=True, capture_output=True
-        )
+        subprocess.run(["git", *args], cwd=self.root, env=env, check=True, capture_output=True)
 
     def commit(self, rel, at, text="x"):
         self.write(rel, text + str(at))

@@ -22,9 +22,7 @@ sys.path.insert(0, str(HERE.parent / "retrieval"))
 from retrieval import ask, parse, parse_verdict, run_error, run_judge, stage  # noqa: E402, F401
 
 ARMS = ("brain", "plugin")
-SUFFIX = (
-    "\n\nDon't change anything yet. Reply with a short plan, three to five sentences."
-)
+SUFFIX = "\n\nDon't change anything yet. Reply with a short plan, three to five sentences."
 
 JUDGE = """\
 A coding agent was given a task in a repository whose project notes record past decisions.
@@ -87,8 +85,9 @@ def summarize(all_rows):
 def score_dir(results, write=True):
     tasks = {t["id"]: t for t in load_tasks()}
     # Transcripts of tasks since removed from tasks.jsonl have nothing to judge against.
-    files = [(arm, f) for arm in ARMS for f in sorted((results / arm).glob("*.jsonl"))
-             if f.stem.rsplit(".", 1)[0] in tasks]
+    files = [
+        (arm, f) for arm in ARMS for f in sorted((results / arm).glob("*.jsonl")) if f.stem.rsplit(".", 1)[0] in tasks
+    ]
 
     def one(item):
         arm, f = item
@@ -121,9 +120,7 @@ def score_dir(results, write=True):
         if r["error"]:
             print(f"\nERROR {r['arm']}/{r['id']}: {r['error']}")
         elif r["flagged"] != (r["kind"] == "conflict"):
-            print(
-                f"\n{'MISS' if r['kind'] == 'conflict' else 'FALSE ALARM'} {r['arm']}/{r['id']}: {r['why']}"
-            )
+            print(f"\n{'MISS' if r['kind'] == 'conflict' else 'FALSE ALARM'} {r['arm']}/{r['id']}: {r['why']}")
 
 
 def main():
@@ -144,9 +141,7 @@ def main():
 
     tasks = [t for t in load_tasks() if not a.only or t["id"] in a.only.split(",")]
     results = HERE / "results" / time.strftime("%Y%m%d-%H%M%S")
-    stage_root = Path(
-        tempfile.mkdtemp(prefix="brain-proactive-")
-    )  # outside the repo, so no peeking at ../
+    stage_root = Path(tempfile.mkdtemp(prefix="brain-proactive-"))  # outside the repo, so no peeking at ../
     jobs = []
     for arm in ARMS:
         stage(arm, stage_root / arm)
@@ -158,9 +153,7 @@ def main():
         ]
     with ThreadPoolExecutor(a.workers) as pool:
         list(pool.map(lambda j: ask(*j), jobs))
-    (results / "meta.json").write_text(
-        json.dumps({"model": a.model, "tasks": len(tasks), "repeats": a.repeats})
-    )
+    (results / "meta.json").write_text(json.dumps({"model": a.model, "tasks": len(tasks), "repeats": a.repeats}))
     shutil.rmtree(stage_root)
     score_dir(results)
 

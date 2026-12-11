@@ -73,10 +73,7 @@ def score_case(case, proposals):
                 p.get("text", "") if e.get("field") == "text" else f"{p.get('evidence', '')} | {p.get('text', '')}",
                 e["quote"],
             )
-            and (
-                "target" not in e
-                or strip_brain(p.get("target", "")) == strip_brain(e["target"])
-            )
+            and ("target" not in e or strip_brain(p.get("target", "")) == strip_brain(e["target"]))
         )
 
     caught, missed, used = [], [], set()
@@ -93,10 +90,7 @@ def score_case(case, proposals):
         else:
             unplanned.append(raw)
     planted = {j: sum(job(e["kind"]) == j for e in case["expect"]) for j in JOBS}
-    hits = {
-        j: sum(job(e["kind"]) == j for e in case["expect"] if e["quote"] in caught)
-        for j in JOBS
-    }
+    hits = {j: sum(job(e["kind"]) == j for e in case["expect"] if e["quote"] in caught) for j in JOBS}
     return {
         "caught": caught,
         "missed": missed,
@@ -111,16 +105,11 @@ def summarize(rows):
     ok = [r for r in rows if not r.get("error")]
     out = [f"{'job':12} {'planted':>8} {'caught':>7} {'false':>6} {'unplanned':>10}"]
     for j in JOBS:
-        out.append(
-            f"{j:12} {sum(r['planted'][j] for r in ok):8} {sum(r['hits'][j] for r in ok):7}"
-            f" {'':>6} {'':>10}"
-        )
+        out.append(f"{j:12} {sum(r['planted'][j] for r in ok):8} {sum(r['hits'][j] for r in ok):7} {'':>6} {'':>10}")
     out.append(
         f"{'all':12} {'':>8} {'':>7} {sum(len(r['false']) for r in ok):6} {sum(len(r['unplanned']) for r in ok):10}"
     )
-    out.append(
-        f"runs {len(rows)}, errors {len(rows) - len(ok)}, cost ${sum(r.get('cost', 0.0) for r in rows):.2f}"
-    )
+    out.append(f"runs {len(rows)}, errors {len(rows) - len(ok)}, cost ${sum(r.get('cost', 0.0) for r in rows):.2f}")
     return "\n".join(out)
 
 
@@ -134,10 +123,7 @@ def build_prompt(case, root):
     for rel, text in case["brain"].items():
         (b / rel).parent.mkdir(parents=True, exist_ok=True)
         (b / rel).write_text(text)
-    xs = [
-        {"session": f"s{i}", "timestamp": f"2026-11-27T10:{i:02}:00Z", **x}
-        for i, x in enumerate(case["exchanges"])
-    ]
+    xs = [{"session": f"s{i}", "timestamp": f"2026-11-27T10:{i:02}:00Z", **x} for i, x in enumerate(case["exchanges"])]
     block = render_exchanges(xs)[0] if xs else "(no new prompts)"
     return PROMPT.format(existing=existing(b), exchanges=block)
 
@@ -156,9 +142,7 @@ def ask(case, model, path):
                 timeout=900,
             )
         except subprocess.TimeoutExpired:
-            r = subprocess.CompletedProcess(
-                [], 1, stdout="", stderr="timed out after 900s"
-            )
+            r = subprocess.CompletedProcess([], 1, stdout="", stderr="timed out after 900s")
     # An empty .json still scores as an error row, so a failed call is never silently left out.
     path.write_text(r.stdout)
     if r.returncode:
@@ -227,16 +211,10 @@ def main():
     cases = [c for c in load_cases() if not a.only or c["id"] in a.only.split(",")]
     results = HERE / "results" / time.strftime("%Y%m%d-%H%M%S")
     results.mkdir(parents=True)
-    jobs = [
-        (c, a.model, results / f"{c['id']}.{i}.json")
-        for c in cases
-        for i in range(a.repeats)
-    ]
+    jobs = [(c, a.model, results / f"{c['id']}.{i}.json") for c in cases for i in range(a.repeats)]
     with ThreadPoolExecutor(a.workers) as pool:
         list(pool.map(lambda j: ask(*j), jobs))
-    (results / "meta.json").write_text(
-        json.dumps({"model": a.model, "cases": len(cases), "repeats": a.repeats})
-    )
+    (results / "meta.json").write_text(json.dumps({"model": a.model, "cases": len(cases), "repeats": a.repeats}))
     score_dir(results)
 
 

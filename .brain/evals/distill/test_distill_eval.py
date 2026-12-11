@@ -60,9 +60,7 @@ class ScoreTest(unittest.TestCase):
             {"kind": "glossary", "text": "go ahead and commit it", "evidence": "x"},
         ]
         s = distill_eval.score_case(CASE, props)
-        self.assertEqual(
-            (s["hits"]["conflicts"], len(s["false"]), len(s["unplanned"])), (1, 0, 1)
-        )
+        self.assertEqual((s["hits"]["conflicts"], len(s["false"]), len(s["unplanned"])), (1, 0, 1))
 
     def test_decoy_is_false_other_is_unplanned(self):
         props = [
@@ -76,8 +74,16 @@ class ScoreTest(unittest.TestCase):
 
 class MatchingTest(unittest.TestCase):
     def test_text_field_checks_which_side_is_deleted(self):
-        case = {"expect": [{"kind": "conflict", "quote": "keep the old one", "target": "decisions.md", "field": "text"}], "decoys": []}
-        wrong = {"kind": "conflict", "target": "decisions.md", "text": "Delete: use the new one", "evidence": "keep the old one vs use the new one"}
+        case = {
+            "expect": [{"kind": "conflict", "quote": "keep the old one", "target": "decisions.md", "field": "text"}],
+            "decoys": [],
+        }
+        wrong = {
+            "kind": "conflict",
+            "target": "decisions.md",
+            "text": "Delete: use the new one",
+            "evidence": "keep the old one vs use the new one",
+        }
         right = {**wrong, "text": "Delete: keep the old one"}
         self.assertEqual(distill_eval.score_case(case, [wrong])["missed"], ["keep the old one"])
         self.assertEqual(distill_eval.score_case(case, [right])["missed"], [])
@@ -88,14 +94,21 @@ class MatchingTest(unittest.TestCase):
         self.assertEqual((s["hits"]["corrections"], s["false"]), (1, []))
 
     def test_target_and_kind_spelling_variants_match(self):
-        case = {"expect": [{"kind": "user-memory", "quote": "two plain sentences are enough", "target": "rubrics/x.md"}], "decoys": []}
+        case = {
+            "expect": [{"kind": "user-memory", "quote": "two plain sentences are enough", "target": "rubrics/x.md"}],
+            "decoys": [],
+        }
         for target in ("./rubrics/x.md", "/.brain/rubrics/x.md", ".brain/rubrics/x.md"):
             for kind in ("user memory", "User_Memory"):
                 p = {"kind": kind, "target": target, "evidence": "Two plain sentences are enough."}
                 self.assertEqual(distill_eval.score_case(case, [p])["missed"], [], (kind, target))
 
     def test_quote_across_an_ellipsis_or_curly_quotes(self):
-        self.assertTrue(distill_eval.contains("he said “stop giving me … lists for summaries” today", 'stop giving me bullet lists for summaries'))
+        self.assertTrue(
+            distill_eval.contains(
+                "he said “stop giving me … lists for summaries” today", "stop giving me bullet lists for summaries"
+            )
+        )
         self.assertTrue(distill_eval.contains("it’s fast enough today", "it's fast enough today"))
         self.assertFalse(distill_eval.contains("stop giving me ... cake", "stop giving me bullet lists"))
 
@@ -106,9 +119,7 @@ class CasesTest(unittest.TestCase):
 
     def test_quotes_and_decoys_appear_in_their_case(self):
         for c in self.cases:
-            text = distill_eval.norm(
-                json.dumps(c["brain"]) + json.dumps(c["exchanges"])
-            )
+            text = distill_eval.norm(json.dumps(c["brain"]) + json.dumps(c["exchanges"]))
             for q in [e["quote"] for e in c["expect"]] + c["decoys"]:
                 self.assertIn(distill_eval.norm(q), text, (c["id"], q))
 
@@ -144,7 +155,10 @@ class CasesTest(unittest.TestCase):
 class RunnerTest(unittest.TestCase):
     def test_build_prompt_carries_brain_and_exchanges(self):
         case = {
-            "brain": {"decisions.md": "# Decisions\n\n## 2026-11-01: keep it", "journal/2026-11-02.md": "# j\n\n## did a thing"},
+            "brain": {
+                "decisions.md": "# Decisions\n\n## 2026-11-01: keep it",
+                "journal/2026-11-02.md": "# j\n\n## did a thing",
+            },
             "exchanges": [{"reply": "done", "prompt": "no, use tabs"}],
         }
         with tempfile.TemporaryDirectory() as d:
@@ -201,8 +215,12 @@ class RunnerTest(unittest.TestCase):
         good = json.dumps([{"kind": e["kind"], "target": "x", "text": "t", "evidence": e["quote"]}])
         with tempfile.TemporaryDirectory() as d:
             r = Path(d)
-            (r / f"{case['id']}.0.json").write_text(json.dumps({"result": f"```json\n{good}\n```", "total_cost_usd": 0.2}))
-            (r / f"{case['id']}.1.json").write_text(json.dumps({"result": "I could not decide.", "total_cost_usd": 0.1}))
+            (r / f"{case['id']}.0.json").write_text(
+                json.dumps({"result": f"```json\n{good}\n```", "total_cost_usd": 0.2})
+            )
+            (r / f"{case['id']}.1.json").write_text(
+                json.dumps({"result": "I could not decide.", "total_cost_usd": 0.1})
+            )
             (r / f"{case['id']}.2.json").write_text("")  # claude -p died before printing
             (r / "retired-case.0.json").write_text(json.dumps({"result": "[]"}))
             with contextlib.redirect_stdout(io.StringIO()) as out:

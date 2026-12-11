@@ -23,6 +23,7 @@ def stub_claude(bin_, body):
         (bin_ / "claude").write_text(f'#!/bin/sh\nexec {run} "$@"\n')
         (bin_ / "claude").chmod(0o755)
 
+
 NOW = datetime(2026, 11, 28, 12, tzinfo=timezone.utc)
 
 
@@ -76,11 +77,7 @@ class ExchangesTest(unittest.TestCase):
         return p
 
     def exchanges(self, days=7):
-        return list(
-            distill.exchanges(
-                self.home / "projects", self.repo, NOW - timedelta(days=days)
-            )
-        )
+        return list(distill.exchanges(self.home / "projects", self.repo, NOW - timedelta(days=days)))
 
     def test_pairs_human_prompt_with_preceding_reply(self):
         r = str(self.repo)
@@ -123,9 +120,7 @@ class ExchangesTest(unittest.TestCase):
         entry = human("correction", r, uuid="u1")
         self.transcript([entry], "a/parent.jsonl")
         self.transcript([entry, human("fork only", r, uuid="u2")], "a/fork.jsonl")
-        self.assertEqual(
-            sorted(e["prompt"] for e in self.exchanges()), ["correction", "fork only"]
-        )
+        self.assertEqual(sorted(e["prompt"] for e in self.exchanges()), ["correction", "fork only"])
 
     def test_skips_files_untouched_since_cutoff(self):
         p = self.transcript([human("kept", str(self.repo))])
@@ -142,7 +137,9 @@ class ExchangesTest(unittest.TestCase):
 
 class ProposalsTest(unittest.TestCase):
     def test_parses_json_array_in_fences_or_prose(self):
-        text = 'Here you go:\n```json\n[{"kind": "rubric", "target": "rubrics/x.md", "text": "t", "evidence": "e"}]\n```'
+        text = (
+            'Here you go:\n```json\n[{"kind": "rubric", "target": "rubrics/x.md", "text": "t", "evidence": "e"}]\n```'
+        )
         self.assertEqual(distill.parse_proposals(text)[0]["kind"], "rubric")
         self.assertEqual(distill.parse_proposals("[]"), [])
         with self.assertRaises(ValueError):
@@ -285,15 +282,9 @@ class AutoDistillTest(unittest.TestCase):
         self.assertFalse((self.b / ".distill-stamp").exists())
 
     def test_failed_run_shows_in_digest(self):
-        (self.b / ".distill-stamp").write_text(
-            datetime.now(timezone.utc).isoformat() + "\n"
-        )
-        (self.b / ".distill-status").write_text(
-            "error 2026-11-28 claude -p failed: boom\n"
-        )
-        ctx = json.loads(self.brain("context").stdout)["hookSpecificOutput"][
-            "additionalContext"
-        ]
+        (self.b / ".distill-stamp").write_text(datetime.now(timezone.utc).isoformat() + "\n")
+        (self.b / ".distill-status").write_text("error 2026-11-28 claude -p failed: boom\n")
+        ctx = json.loads(self.brain("context").stdout)["hookSpecificOutput"]["additionalContext"]
         self.assertIn("Last distill run failed", ctx)
         self.assertIn("boom", ctx)
 
@@ -306,9 +297,7 @@ class ConsistencyTest(unittest.TestCase):
         self.root = Path(self.tmp.name)
         b = self.root / ".brain"
         (b / "journal").mkdir(parents=True)
-        (b / "decisions.md").write_text(
-            "# Decisions\n## 2026-11-01: Use X\nBecause X is small.\n"
-        )
+        (b / "decisions.md").write_text("# Decisions\n## 2026-11-01: Use X\nBecause X is small.\n")
         (b / "glossary.md").write_text("# Glossary\n## Digest\nThe injected summary.\n")
         (b / "backlog.md").write_text("# Backlog\n- [ ] open item\n- [x] done item\n")
         for day in ("2026-11-01", "2026-11-27", "2026-11-28"):
@@ -388,9 +377,7 @@ class CliTest(unittest.TestCase):
 
     def test_failed_run_puts_the_stamp_back_to_since(self):
         since = "2026-11-01T00:00:00+00:00"
-        (self.b / ".distill-stamp").write_text(
-            "2026-11-28T09:00:00+00:00\n"
-        )  # what the hook just wrote
+        (self.b / ".distill-stamp").write_text("2026-11-28T09:00:00+00:00\n")  # what the hook just wrote
         r = self.run_distill("--since", since, path=str(self.nobin))
         self.assertNotEqual(r.returncode, 0)
         self.assertEqual((self.b / ".distill-stamp").read_text().splitlines()[0], since)
@@ -412,23 +399,22 @@ class CliTest(unittest.TestCase):
         bin_ = self.root / "bin"
         bin_.mkdir()
         child = str(self.root / "child")
-        stub_claude(bin_, f"import os, pathlib\npathlib.Path({child!r}).write_text(os.environ.get('BRAIN_DISTILL_CHILD', ''))\nprint('{{\"result\": \"[]\"}}')")
+        stub_claude(
+            bin_,
+            f"import os, pathlib\npathlib.Path({child!r}).write_text(os.environ.get('BRAIN_DISTILL_CHILD', ''))\nprint('{{\"result\": \"[]\"}}')",
+        )
         r = self.run_distill(path=f"{bin_}{os.pathsep}{os.environ['PATH']}")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual((self.root / "child").read_text().strip(), "1")
 
     def test_date_only_since_is_read_as_utc(self):
         (self.home / ".claude/projects/x").mkdir()
-        (self.home / ".claude/projects/x/s.jsonl").write_text(
-            json.dumps(human("hi", str(self.root))) + "\n"
-        )
+        (self.home / ".claude/projects/x/s.jsonl").write_text(json.dumps(human("hi", str(self.root))) + "\n")
         r = self.run_distill("--since", "2026-11-01", "--dry-run")
         self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_dry_run_leaves_the_status_alone(self):
-        (self.b / ".distill-status").write_text(
-            "error 2026-11-27 09:00 claude -p failed\n"
-        )
+        (self.b / ".distill-status").write_text("error 2026-11-27 09:00 claude -p failed\n")
         self.assertEqual(self.run_distill("--dry-run").returncode, 0)
         self.assertTrue((self.b / ".distill-status").read_text().startswith("error"))
 
@@ -438,17 +424,26 @@ class CliTest(unittest.TestCase):
         t = self.home / ".claude/projects/a/s1.jsonl"
         t.parent.mkdir(parents=True)
         t.write_text(json.dumps(human("naïve → fix", str(self.root))) + "\n", encoding="utf-8")
-        env = {**os.environ, "CLAUDE_PROJECT_DIR": str(self.root), "HOME": str(self.home), "USERPROFILE": str(self.home), **ascii_locale}
+        env = {
+            **os.environ,
+            "CLAUDE_PROJECT_DIR": str(self.root),
+            "HOME": str(self.home),
+            "USERPROFILE": str(self.home),
+            **ascii_locale,
+        }
         r = subprocess.run(
             [sys.executable, str(SCRIPTS / "distill.py"), "--dry-run", "--days", "36500"],
-            capture_output=True, env={**env, "PYTHONIOENCODING": "utf-8"},
+            capture_output=True,
+            env={**env, "PYTHONIOENCODING": "utf-8"},
         )
         self.assertEqual(r.returncode, 0, r.stderr.decode())
         self.assertIn("Łódź", r.stdout.decode())
         self.assertIn("naïve → fix", r.stdout.decode())
         # Every proposals heading holds "→", so writing must not depend on the locale either.
-        code = f"import sys; sys.path.insert(0, {str(SCRIPTS)!r}); import distill, pathlib; " \
+        code = (
+            f"import sys; sys.path.insert(0, {str(SCRIPTS)!r}); import distill, pathlib; "
             f"distill.write_proposals(pathlib.Path({str(self.root)!r}), [{{'kind': 'rubric'}}], '2026-12-05')"
+        )
         r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
 
@@ -467,9 +462,7 @@ class CliTest(unittest.TestCase):
         self.assertEqual(path.name, "2026-11-28-2.md")
 
     def test_write_proposals_tolerates_missing_fields(self):
-        path = distill.write_proposals(
-            self.root, [{"kind": "conflict", "target": "backlog.md"}], "2026-11-28"
-        )
+        path = distill.write_proposals(self.root, [{"kind": "conflict", "target": "backlog.md"}], "2026-11-28")
         self.assertIn("conflict → backlog.md", path.read_text(encoding="utf-8"))
 
 

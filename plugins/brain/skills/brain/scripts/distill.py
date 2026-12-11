@@ -95,17 +95,9 @@ def exchanges(projects, root, since):
                 continue
             if e.get("isSidechain"):
                 continue
-            content = (
-                e.get("message", {}).get("content")
-                if isinstance(e.get("message"), dict)
-                else None
-            )
+            content = e.get("message", {}).get("content") if isinstance(e.get("message"), dict) else None
             if e.get("type") == "assistant" and isinstance(content, list):
-                text = "\n".join(
-                    c["text"]
-                    for c in content
-                    if c.get("type") == "text" and c.get("text")
-                )
+                text = "\n".join(c["text"] for c in content if c.get("type") == "text" and c.get("text"))
                 last_reply = text or last_reply
             elif (
                 e.get("type") == "user"
@@ -128,16 +120,10 @@ def exchanges(projects, root, since):
 def existing(b):
     """Full text, not headings: spotting a contradiction needs the entries' bodies."""
     files = [b / n for n in ("decisions.md", "glossary.md", "backlog.md", "capabilities.md", "principles.md")]
-    files += sorted((b / "journal").glob("*.md"))[
-        -2:
-    ]  # recent work shows which backlog items are done
-    files += sorted((b / "rubrics").glob("*.md")) + sorted(
-        (b / "proposals").glob("*.md")
-    )
+    files += sorted((b / "journal").glob("*.md"))[-2:]  # recent work shows which backlog items are done
+    files += sorted((b / "rubrics").glob("*.md")) + sorted((b / "proposals").glob("*.md"))
     # shortcut: whole files fit while the brain is small; batch by file if the prompt outgrows MAX_CHARS.
-    return "\n\n".join(
-        f"### {p.relative_to(b)}\n{p.read_text(encoding='utf-8')}" for p in files if p.is_file()
-    )
+    return "\n\n".join(f"### {p.relative_to(b)}\n{p.read_text(encoding='utf-8')}" for p in files if p.is_file())
 
 
 def render_exchanges(xs):
@@ -178,7 +164,17 @@ def parse_proposals(text):
 def claude_cmd(model):
     """A tool-less `claude -p` that leaves no transcript, so the next run doesn't distill this one."""
     # which() honours PATHEXT, so a claude.cmd launcher on Windows is found too.
-    return [shutil.which("claude") or "claude", "-p", "--model", model, "--output-format", "json", "--tools", "", "--no-session-persistence"]
+    return [
+        shutil.which("claude") or "claude",
+        "-p",
+        "--model",
+        model,
+        "--output-format",
+        "json",
+        "--tools",
+        "",
+        "--no-session-persistence",
+    ]
 
 
 def write_proposals(root, proposals, date):
@@ -233,24 +229,14 @@ def main(a):
     root = Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()).resolve()
     if not (root / ".brain").is_dir():
         sys.exit(f"no .brain/ in {root}")
-    since = (
-        datetime.fromisoformat(a.since)
-        if a.since
-        else datetime.now(timezone.utc) - timedelta(days=a.days)
-    )
+    since = datetime.fromisoformat(a.since) if a.since else datetime.now(timezone.utc) - timedelta(days=a.days)
     if since.tzinfo is None:  # a bare date typed by hand; transcripts are in UTC
         since = since.replace(tzinfo=timezone.utc)
     xs = list(exchanges(a.projects, root, since))
     # No new prompts still leaves the consistency check worth running.
-    block, dropped = (
-        render_exchanges(xs)
-        if xs
-        else (f"(no new prompts since {since:%Y-%m-%d %H:%M})", 0)
-    )
+    block, dropped = render_exchanges(xs) if xs else (f"(no new prompts since {since:%Y-%m-%d %H:%M})", 0)
     prompt = PROMPT.format(existing=existing(root / ".brain"), exchanges=block)
-    note = f"{len(xs)} prompts" + (
-        f", {dropped} oldest dropped for size" if dropped else ""
-    )
+    note = f"{len(xs)} prompts" + (f", {dropped} oldest dropped for size" if dropped else "")
     if a.dry_run:
         print(prompt)
         return f"{note}, {len(prompt)} chars"

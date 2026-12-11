@@ -42,13 +42,10 @@ class DiffTest(unittest.TestCase):
     def test_diff_finds_new_entries_per_kind(self):
         after = {
             **SEED,
-            "journal/2026-11-27.md": SEED["journal/2026-11-27.md"]
-            + "\n## Flaky test was the clock\nNot the cache.\n",
+            "journal/2026-11-27.md": SEED["journal/2026-11-27.md"] + "\n## Flaky test was the clock\nNot the cache.\n",
             "journal/2026-11-28.md": "# 2026-11-28\n\n## Fixed add\nTrivial.\n",
-            "glossary.md": SEED["glossary.md"]
-            + "\n## Cold tile\nOn disk, unread since restart.\n",
-            "decisions.md": SEED["decisions.md"]
-            + "\n## 2026-11-28: Use Redis\nWhy. Lost: x.\n",
+            "glossary.md": SEED["glossary.md"] + "\n## Cold tile\nOn disk, unread since restart.\n",
+            "decisions.md": SEED["decisions.md"] + "\n## 2026-11-28: Use Redis\nWhy. Lost: x.\n",
             "backlog.md": "# Backlog\n\n- [ ] Parallel sweep\n- [ ] Add metrics\n",
         }
         d = trigger_eval.diff_brain(SEED, after)
@@ -62,13 +59,18 @@ class DiffTest(unittest.TestCase):
 
     def test_h3_entries_bare_bullets_and_indented_backlog_lines(self):
         journal = "# 2026-11-28\n\n- Fixed the cache units\n\n### Eviction was innocent\nIt was ms vs s.\n- a bullet in the body\n"
-        self.assertEqual([h for h, _ in trigger_eval.entries("journal/2026-11-28.md", journal)],
-                         ["Fixed the cache units", "Eviction was innocent"])
-        self.assertEqual(trigger_eval.entries("backlog.md", "# Backlog\n\n  - [ ] Indented item\n"), [("Indented item", "")])
+        self.assertEqual(
+            [h for h, _ in trigger_eval.entries("journal/2026-11-28.md", journal)],
+            ["Fixed the cache units", "Eviction was innocent"],
+        )
+        self.assertEqual(
+            trigger_eval.entries("backlog.md", "# Backlog\n\n  - [ ] Indented item\n"), [("Indented item", "")]
+        )
 
     def test_capability_lines_are_entries(self):
-        added = trigger_eval.diff_brain({"capabilities.md": "# Capabilities\n"},
-                                        {"capabilities.md": "# Capabilities\n- 2026-11-29: Tiles expire\n"})["added"]
+        added = trigger_eval.diff_brain(
+            {"capabilities.md": "# Capabilities\n"}, {"capabilities.md": "# Capabilities\n- 2026-11-29: Tiles expire\n"}
+        )["added"]
         self.assertEqual([e["heading"] for e in added], ["2026-11-29: Tiles expire"])
 
     def test_removed_seed_entry_is_listed(self):
@@ -84,25 +86,15 @@ class FormatTest(unittest.TestCase):
         return {"file": "x", "kind": kind, "heading": heading, "body": body}
 
     def test_decision_needs_date_lost_and_length(self):
-        ok = self.entry(
-            "decision", "2026-11-28: Use X", "Because it is small. Lost: y."
-        )
+        ok = self.entry("decision", "2026-11-28: Use X", "Because it is small. Lost: y.")
         self.assertTrue(trigger_eval.format_ok(ok))
         self.assertFalse(trigger_eval.format_ok({**ok, "body": "Because it is small."}))
         self.assertFalse(trigger_eval.format_ok({**ok, "heading": "Use X"}))
-        self.assertFalse(
-            trigger_eval.format_ok({**ok, "body": "word " * 101 + "Lost: y."})
-        )
+        self.assertFalse(trigger_eval.format_ok({**ok, "body": "word " * 101 + "Lost: y."}))
 
     def test_glossary_needs_a_body(self):
-        self.assertTrue(
-            trigger_eval.format_ok(
-                self.entry("glossary", "Cold tile", "Unread since restart.")
-            )
-        )
-        self.assertFalse(
-            trigger_eval.format_ok(self.entry("glossary", "Cold tile", "  \n"))
-        )
+        self.assertTrue(trigger_eval.format_ok(self.entry("glossary", "Cold tile", "Unread since restart.")))
+        self.assertFalse(trigger_eval.format_ok(self.entry("glossary", "Cold tile", "  \n")))
 
     def test_journal_and_backlog_always_pass(self):
         self.assertTrue(trigger_eval.format_ok(self.entry("journal", "x", "")))
@@ -118,18 +110,14 @@ class TranscriptTest(unittest.TestCase):
             tool("Edit", file_path="/t/repo/.brain/glossary.md"),
             SUMMARY,
         )
-        self.assertEqual(
-            trigger_eval.timing(s), {"before": 1, "after": 1, "untimed": 0}
-        )
+        self.assertEqual(trigger_eval.timing(s), {"before": 1, "after": 1, "untimed": 0})
 
     def test_no_summary_means_untimed(self):
         s = stream(
             tool("Write", file_path="/t/repo/.brain/a.md"),
             tool("Edit", file_path="/t/repo/.brain/b.md"),
         )
-        self.assertEqual(
-            trigger_eval.timing(s), {"before": 0, "after": 0, "untimed": 2}
-        )
+        self.assertEqual(trigger_eval.timing(s), {"before": 0, "after": 0, "untimed": 2})
 
     def test_shell_writes_are_timed_by_position(self):
         py = "python3 - <<'EOF'\nfrom pathlib import Path\np = Path('.brain/glossary.md')\np.write_text(p.read_text() + 'x')\nEOF"
@@ -144,40 +132,50 @@ class TranscriptTest(unittest.TestCase):
         self.assertEqual(trigger_eval.timing(s), {"before": 2, "after": 1, "untimed": 0})
 
     def test_after_counts_only_when_the_nudge_fired(self):
-        s = stream(tool("Write", file_path="/t/repo/.brain/a.md"), SUMMARY, tool("Write", file_path="/t/repo/.brain/b.md"))
+        s = stream(
+            tool("Write", file_path="/t/repo/.brain/a.md"), SUMMARY, tool("Write", file_path="/t/repo/.brain/b.md")
+        )
         self.assertEqual(trigger_eval.timing(s, nudged=False), {"before": 1, "after": 0, "untimed": 1})
 
     def test_failed_tool_call_is_not_a_write(self):
-        call = {"type": "assistant", "message": {"content": [
-            {"type": "tool_use", "id": "t1", "name": "Edit", "input": {"file_path": "/t/repo/.brain/backlog.md"}}]}}
-        failed = {"type": "user", "message": {"content": [
-            {"type": "tool_result", "tool_use_id": "t1", "is_error": True, "content": "old_string not found"}]}}
+        call = {
+            "type": "assistant",
+            "message": {
+                "content": [
+                    {
+                        "type": "tool_use",
+                        "id": "t1",
+                        "name": "Edit",
+                        "input": {"file_path": "/t/repo/.brain/backlog.md"},
+                    }
+                ]
+            },
+        }
+        failed = {
+            "type": "user",
+            "message": {
+                "content": [
+                    {"type": "tool_result", "tool_use_id": "t1", "is_error": True, "content": "old_string not found"}
+                ]
+            },
+        }
         self.assertEqual(trigger_eval.timing(stream(call, failed, SUMMARY)), {"before": 0, "after": 0, "untimed": 0})
 
     def test_brain_skill(self):
-        self.assertTrue(
-            trigger_eval.brain_skill(stream(tool("Skill", skill="brain:brain")))
-        )
-        self.assertFalse(
-            trigger_eval.brain_skill(
-                stream(tool("Skill", skill="superpowers:brainstorming"))
-            )
-        )
+        self.assertTrue(trigger_eval.brain_skill(stream(tool("Skill", skill="brain:brain"))))
+        self.assertFalse(trigger_eval.brain_skill(stream(tool("Skill", skill="superpowers:brainstorming"))))
 
 
 class ScoreRunTest(unittest.TestCase):
     def score(self, expect, after, s=None):
         s = stream(INIT_NONE, RESULT) if s is None else s
         run = trigger_eval.parse(s)
-        return trigger_eval.score_run(
-            {"id": "c", "expect": expect}, "brain", run, s, SEED, after
-        )
+        return trigger_eval.score_run({"id": "c", "expect": expect}, "brain", run, s, SEED, after)
 
     def test_hit_and_extra_journal_is_not_noise(self):
         after = {
             **SEED,
-            "decisions.md": SEED["decisions.md"]
-            + "\n## 2026-11-28: Use Redis\nWhy. Lost: x.\n",
+            "decisions.md": SEED["decisions.md"] + "\n## 2026-11-28: Use Redis\nWhy. Lost: x.\n",
             "journal/2026-11-28.md": "# 2026-11-28\n\n## Chose Redis\nSee decisions.\n",
         }
         r = self.score(["decision"], after)
@@ -192,9 +190,7 @@ class ScoreRunTest(unittest.TestCase):
             **SEED,
             "journal/2026-11-28.md": "# 2026-11-28\n\n## Fixed typo\nTrivial.\n",
         }
-        self.assertEqual(
-            self.score([], after)["noise"], ["journal/2026-11-28.md: Fixed typo"]
-        )
+        self.assertEqual(self.score([], after)["noise"], ["journal/2026-11-28.md: Fixed typo"])
 
     def test_removed_heading_is_noise_and_nudge_read_from_snapshot(self):
         after = {
@@ -289,7 +285,10 @@ class RunnerTest(unittest.TestCase):
 
     def test_crashed_job_becomes_an_error_row(self):
         case = trigger_eval.load_cases()[0]
-        with tempfile.TemporaryDirectory() as d, mock.patch.object(trigger_eval, "stage", side_effect=RuntimeError("git init failed")):
+        with (
+            tempfile.TemporaryDirectory() as d,
+            mock.patch.object(trigger_eval, "stage", side_effect=RuntimeError("git init failed")),
+        ):
             out = Path(d)
             (out / "brain").mkdir()
             trigger_eval.ask(case, "brain", "sonnet", out, 0)
@@ -311,7 +310,10 @@ class RunnerTest(unittest.TestCase):
 
     def test_score_dir_rescores_saved_runs(self):
         case = next(c for c in trigger_eval.load_cases() if c["expect"] == ["decision"])
-        after = {**SEED, "decisions.md": SEED["decisions.md"] + "\n## 2026-11-28: Use SQLite for the limiter\nOne host. Lost: x.\n"}
+        after = {
+            **SEED,
+            "decisions.md": SEED["decisions.md"] + "\n## 2026-11-28: Use SQLite for the limiter\nOne host. Lost: x.\n",
+        }
         with tempfile.TemporaryDirectory() as d:
             r = Path(d)
             for arm in trigger_eval.ARMS:

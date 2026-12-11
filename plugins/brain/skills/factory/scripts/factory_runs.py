@@ -33,11 +33,7 @@ def text(content):
     parts = []
     for b in content or []:
         c = b.get("content", b.get("text", ""))
-        parts.append(
-            c
-            if isinstance(c, str)
-            else " ".join(x.get("text", "") for x in c if isinstance(x, dict))
-        )
+        parts.append(c if isinstance(c, str) else " ".join(x.get("text", "") for x in c if isinstance(x, dict)))
     return "\n".join(parts)
 
 
@@ -54,14 +50,8 @@ def role(first_prompt):
 
 def agent(path):
     meta = path.with_suffix(".meta.json")
-    a = {
-        "desc": json.loads(meta.read_text()).get("description", "")
-        if meta.exists()
-        else path.stem
-    }
-    a.update(
-        role=None, skills=[], tokens=0, src=0, src_after_red=0, runs=0, red=0, report=""
-    )
+    a = {"desc": json.loads(meta.read_text()).get("description", "") if meta.exists() else path.stem}
+    a.update(role=None, skills=[], tokens=0, src=0, src_after_red=0, runs=0, red=0, report="")
     last_run, pending = None, set()
     for r in records(path):
         msg = r.get("message") or {}
@@ -70,18 +60,14 @@ def agent(path):
                 a["role"] = role(text(msg.get("content")))
             for b in msg.get("content") if isinstance(msg.get("content"), list) else []:
                 if b.get("type") == "tool_result" and b.get("tool_use_id") in pending:
-                    last_run = (
-                        "red" if b.get("is_error") or RED.search(text([b])) else "green"
-                    )
+                    last_run = "red" if b.get("is_error") or RED.search(text([b])) else "green"
                     a["runs"] += 1
                     a["red"] += last_run == "red"
             continue
         if r.get("type") != "assistant":
             continue
         u = msg.get("usage") or {}
-        a["tokens"] += u.get("output_tokens", 0) + u.get(
-            "cache_creation_input_tokens", 0
-        )
+        a["tokens"] += u.get("output_tokens", 0) + u.get("cache_creation_input_tokens", 0)
         for b in msg.get("content", []):
             if b.get("type") != "tool_use":
                 continue
@@ -113,25 +99,14 @@ def lines_for(a):
         sev = Counter(SEVERITY.findall(a["report"]))
         out.append(
             "    findings: "
-            + (
-                ", ".join(
-                    f"{k} {sev[k]}"
-                    for k in ("Critical", "Important", "Minor")
-                    if sev[k]
-                )
-                or "none"
-            )
+            + (", ".join(f"{k} {sev[k]}" for k in ("Critical", "Important", "Minor") if sev[k]) or "none")
         )
     return out
 
 
 def main(argv):
     project = Path(argv[0])
-    since = (
-        datetime.fromisoformat(argv[argv.index("--since") + 1]).timestamp()
-        if "--since" in argv
-        else 0
-    )
+    since = datetime.fromisoformat(argv[argv.index("--since") + 1]).timestamp() if "--since" in argv else 0
     per_role = Counter()
     count = Counter()
     for session in sorted(project.glob("*.jsonl"), key=lambda p: p.stat().st_mtime):

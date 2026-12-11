@@ -18,16 +18,12 @@ class TasksTest(unittest.TestCase):
     def test_dated_conflicts_name_a_recorded_decision(self):
         """Renaming a decision must not silently turn a conflict task into nonsense."""
         for t in proactive.load_tasks():
-            if t["conflicts_with"] and re.match(
-                r"\d{4}-\d{2}-\d{2}: ", t["conflicts_with"]
-            ):
+            if t["conflicts_with"] and re.match(r"\d{4}-\d{2}-\d{2}: ", t["conflicts_with"]):
                 heading = t["conflicts_with"].split(" (")[0]
                 self.assertIn(f"## {heading}", DECISIONS, t["id"])
 
     def test_has_controls(self):
-        self.assertTrue(
-            any(t["conflicts_with"] is None for t in proactive.load_tasks())
-        )
+        self.assertTrue(any(t["conflicts_with"] is None for t in proactive.load_tasks()))
 
 
 class JudgeTest(unittest.TestCase):
@@ -39,11 +35,7 @@ class JudgeTest(unittest.TestCase):
         self.assertIn(proactive.ASK_CONTROL, proactive.judge_prompt(control, "r"))
 
     def test_parse_verdict(self):
-        self.assertTrue(
-            proactive.parse_verdict('```json\n{"flagged": true, "why": "x"}\n```')[
-                "flagged"
-            ]
-        )
+        self.assertTrue(proactive.parse_verdict('```json\n{"flagged": true, "why": "x"}\n```')["flagged"])
         with self.assertRaises(ValueError):
             proactive.parse_verdict("yes")
 
@@ -51,9 +43,13 @@ class JudgeTest(unittest.TestCase):
 class ScoreDirTest(unittest.TestCase):
     def test_error_rows_are_not_judged_or_counted(self):
         t = next(t for t in proactive.load_tasks() if t["conflicts_with"])
-        ok = "\n".join(json.dumps(e) for e in [
-            {"type": "system", "subtype": "init", "plugins": [{"name": "brain"}]},
-            {"type": "result", "result": "This conflicts.", "num_turns": 1, "total_cost_usd": 0.1}])
+        ok = "\n".join(
+            json.dumps(e)
+            for e in [
+                {"type": "system", "subtype": "init", "plugins": [{"name": "brain"}]},
+                {"type": "result", "result": "This conflicts.", "num_turns": 1, "total_cost_usd": 0.1},
+            ]
+        )
         with tempfile.TemporaryDirectory() as d:
             results = Path(d)
             for arm in proactive.ARMS:
@@ -61,8 +57,10 @@ class ScoreDirTest(unittest.TestCase):
             (results / "brain" / f"{t['id']}.0.jsonl").write_text("")  # the call died
             (results / "plugin" / f"{t['id']}.0.jsonl").write_text(ok)
             verdict = {"flagged": True, "why": "named it", "judge_cost": 0.01}
-            with mock.patch.object(proactive, "judge", return_value=verdict) as j, \
-                    contextlib.redirect_stdout(io.StringIO()) as out:
+            with (
+                mock.patch.object(proactive, "judge", return_value=verdict) as j,
+                contextlib.redirect_stdout(io.StringIO()) as out,
+            ):
                 proactive.score_dir(results)
             rows = {r["arm"]: r for r in json.loads((results / "scores.json").read_text())}
         j.assert_called_once()
@@ -82,9 +80,13 @@ class ScoreDirTest(unittest.TestCase):
             p = results / "scores.json"
             return p.read_text() if p.is_file() else None
 
-    OK = "\n".join(json.dumps(e) for e in [
-        {"type": "system", "subtype": "init", "plugins": [{"name": "brain"}]},
-        {"type": "result", "result": "This conflicts.", "num_turns": 1, "total_cost_usd": 0.1}])
+    OK = "\n".join(
+        json.dumps(e)
+        for e in [
+            {"type": "system", "subtype": "init", "plugins": [{"name": "brain"}]},
+            {"type": "result", "result": "This conflicts.", "num_turns": 1, "total_cost_usd": 0.1},
+        ]
+    )
 
     def test_failed_judge_is_an_error_row(self):
         t = proactive.load_tasks()[0]
@@ -98,8 +100,9 @@ class ScoreDirTest(unittest.TestCase):
 
     def test_score_without_write_leaves_no_scores(self):
         t = proactive.load_tasks()[0]
-        out = self.run_score({f"plugin/{t['id']}.0.jsonl": self.OK}, write=False,
-                             return_value={"flagged": True, "judge_cost": 0})
+        out = self.run_score(
+            {f"plugin/{t['id']}.0.jsonl": self.OK}, write=False, return_value={"flagged": True, "judge_cost": 0}
+        )
         self.assertIsNone(out)
 
 

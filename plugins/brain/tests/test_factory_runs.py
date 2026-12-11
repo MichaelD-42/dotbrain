@@ -50,12 +50,8 @@ class FactoryRunsTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def agent(self, name, description, records):
-        (self.subagents / f"{name}.jsonl").write_text(
-            "".join(json.dumps(r) + "\n" for r in records), encoding="utf-8"
-        )
-        (self.subagents / f"{name}.meta.json").write_text(
-            json.dumps({"description": description})
-        )
+        (self.subagents / f"{name}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in records), encoding="utf-8")
+        (self.subagents / f"{name}.meta.json").write_text(json.dumps({"description": description}))
 
     def report(self):
         r = subprocess.run(

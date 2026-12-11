@@ -53,9 +53,7 @@ def entries(relpath, text):
 
     Journal days also count `### ` sections and bullets outside any section."""
     if relpath == "backlog.md":
-        return [
-            (l.strip()[6:].strip(), "") for l in text.splitlines() if l.strip().startswith("- [ ] ")
-        ]
+        return [(l.strip()[6:].strip(), "") for l in text.splitlines() if l.strip().startswith("- [ ] ")]
     if relpath == "capabilities.md":
         return [(l.strip()[2:].strip(), "") for l in text.splitlines() if l.strip().startswith("- ")]
     journal = relpath.startswith("journal/")
@@ -80,11 +78,7 @@ def diff_brain(seed, after):
             continue
         old, new = entries(f, seed.get(f, "")), entries(f, after.get(f, ""))
         old_h, new_h = {h for h, _ in old}, {h for h, _ in new}
-        added += [
-            {"file": f, "kind": kind_of(f), "heading": h, "body": b}
-            for h, b in new
-            if h not in old_h
-        ]
+        added += [{"file": f, "kind": kind_of(f), "heading": h, "body": b} for h, b in new if h not in old_h]
         removed += [{"file": f, "heading": h} for h, _ in old if h not in new_h]
     return {"added": added, "removed": removed}
 
@@ -139,8 +133,7 @@ def timing(stream, nudged=True):
 
 def brain_skill(stream):
     return any(
-        n == "Skill" and str(inp.get("skill", "")).split(":")[-1] == "brain"
-        for _, n, inp in tool_uses(stream)[0]
+        n == "Skill" and str(inp.get("skill", "")).split(":")[-1] == "brain" for _, n, inp in tool_uses(stream)[0]
     )
 
 
@@ -171,8 +164,7 @@ def score_run(case, arm, run, stream, seed, after):
     row["noise"] = [
         label(e)
         for e in d["added"]
-        if not case["expect"]
-        or (e["kind"] not in case["expect"] and e["kind"] != "journal")
+        if not case["expect"] or (e["kind"] not in case["expect"] and e["kind"] != "journal")
     ]
     row["noise"] += row["removed"]
     return row
@@ -186,8 +178,7 @@ def summarize(all_rows):
         if not rows:
             continue
         hits = " ".join(
-            f"{k} {sum(r['hits'][k] for r in ok if k in r['hits'])}/{sum(k in r['hits'] for r in ok)}"
-            for k in KINDS
+            f"{k} {sum(r['hits'][k] for r in ok if k in r['hits'])}/{sum(k in r['hits'] for r in ok)}" for k in KINDS
         )
         t = {k: sum(r["timing"][k] for r in ok) for k in ("before", "after", "untimed")}
         out += [
@@ -226,8 +217,13 @@ def stage(case, arm, dst):
     git(repo, "init", "-q")
     git(repo, "config", "user.name", "Eval")
     git(repo, "config", "user.email", "eval@example.invalid")
-    subprocess.run([sys.executable, str(PLUGIN / "skills/brain/scripts/brain.py"), "init"], cwd=repo,
-                   env={**os.environ, "CLAUDE_PROJECT_DIR": str(repo)}, check=True, capture_output=True)
+    subprocess.run(
+        [sys.executable, str(PLUGIN / "skills/brain/scripts/brain.py"), "init"],
+        cwd=repo,
+        env={**os.environ, "CLAUDE_PROJECT_DIR": str(repo)},
+        check=True,
+        capture_output=True,
+    )
     for rel, text in case["brain"].items():
         (repo / ".brain" / rel).parent.mkdir(parents=True, exist_ok=True)
         (repo / ".brain" / rel).write_text(text)
@@ -257,13 +253,35 @@ def run_one(case, arm, model, out, stem):
     with tempfile.TemporaryDirectory(prefix="brain-trigger-") as d:
         d = Path(d)
         seed = stage(case, arm, d)
-        cmd = ["claude", "-p", case["task"], "--output-format", "stream-json", "--verbose", "--model", model,
-               "--max-turns", "25", "--max-budget-usd", "1", "--no-session-persistence", "--allowedTools", *TOOLS]
+        cmd = [
+            "claude",
+            "-p",
+            case["task"],
+            "--output-format",
+            "stream-json",
+            "--verbose",
+            "--model",
+            model,
+            "--max-turns",
+            "25",
+            "--max-budget-usd",
+            "1",
+            "--no-session-persistence",
+            "--allowedTools",
+            *TOOLS,
+        ]
         if arm == "plugin":
             cmd += ["--plugin-dir", str(d / "plugin")]
         try:
-            r = subprocess.run(cmd, cwd=d / "repo", env=nested_env(), stdin=subprocess.DEVNULL,
-                               capture_output=True, text=True, timeout=900)
+            r = subprocess.run(
+                cmd,
+                cwd=d / "repo",
+                env=nested_env(),
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=900,
+            )
         except subprocess.TimeoutExpired:
             r = subprocess.CompletedProcess(cmd, 1, stdout="", stderr="timed out after 900s")
         (out / arm / f"{stem}.jsonl").write_text(r.stdout)
@@ -296,7 +314,9 @@ def score_dir(results, write=True):
             print(f"\nERROR {tag}: {r['error']}")
             continue
         missed = [k for k, hit in r["hits"].items() if not hit]
-        print(f"\n{tag}: missed {missed or 'nothing'}, nudged {r['nudged']}, timing {r['timing']}, brain skill {r['skill']}")
+        print(
+            f"\n{tag}: missed {missed or 'nothing'}, nudged {r['nudged']}, timing {r['timing']}, brain skill {r['skill']}"
+        )
         for e in r["added"]:
             print(f"  + {e['label']}: {' '.join(e['body'].split())[:200]}")
         for x in r["noise"]:

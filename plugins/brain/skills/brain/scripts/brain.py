@@ -68,7 +68,9 @@ def init(root):
     gi, have = b / ".gitignore", lines(b / ".gitignore")
     if missing := [l for l in SEED[".gitignore"].splitlines() if not l.startswith("#") and l not in have]:
         old = gi.read_text(encoding="utf-8")
-        gi.write_text(old + ("\n" if old and not old.endswith("\n") else "") + "\n".join(missing) + "\n", encoding="utf-8")
+        gi.write_text(
+            old + ("\n" if old and not old.endswith("\n") else "") + "\n".join(missing) + "\n", encoding="utf-8"
+        )
     if not (b / "principles.md").exists():
         shutil.copyfile(TEMPLATE, b / "principles.md")
     print(f"brain ready at {b}")
@@ -80,9 +82,7 @@ def digest(b):
     if status and status[0].startswith("error"):
         sections.append(("Last distill run failed (see .brain/.distill-log)", [status[0]]))
     pending = []
-    for p in (
-        sorted((b / "proposals").glob("*.md")) if (b / "proposals").is_dir() else []
-    ):
+    for p in sorted((b / "proposals").glob("*.md")) if (b / "proposals").is_dir() else []:
         n = len(headings(p, "### "))
         pending.append(f"proposals/{p.name} ({n} proposal{'s' * (n != 1)})")
     if pending:
@@ -106,8 +106,7 @@ def digest(b):
         sections.append(("Recent decisions", d[-CAPS["decisions"] :]))
     # Listed in full: they only help if a session knows they exist.
     rubrics = [
-        f"rubrics/{p.name}: {next(iter(headings(p, '# ')), p.stem)}"
-        for p in sorted((b / "rubrics").glob("*.md"))
+        f"rubrics/{p.name}: {next(iter(headings(p, '# ')), p.stem)}" for p in sorted((b / "rubrics").glob("*.md"))
     ]
     evals = (
         [
@@ -121,12 +120,8 @@ def digest(b):
     if rubrics or evals:
         sections.append(("Rubrics and evals", rubrics + evals))
     if terms := headings(b / "glossary.md"):
-        sections.append(
-            ("Glossary terms", [", ".join(capped(terms, CAPS["glossary"]))])
-        )
-    return "\n\n".join(
-        f"{title}:\n" + "\n".join(f"- {i}" for i in items) for title, items in sections
-    )
+        sections.append(("Glossary terms", [", ".join(capped(terms, CAPS["glossary"]))]))
+    return "\n\n".join(f"{title}:\n" + "\n".join(f"- {i}" for i in items) for title, items in sections)
 
 
 def open_backlog(b):
@@ -193,7 +188,10 @@ def maybe_distill(b):
     with open(b / ".distill-log", "a") as log:
         subprocess.Popen(
             [sys.executable, str(Path(__file__).with_name("distill.py")), "--since", since],
-            cwd=b.parent, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+            cwd=b.parent,
+            stdin=subprocess.DEVNULL,
+            stdout=log,
+            stderr=log,
             env={**os.environ, "CLAUDE_PROJECT_DIR": str(b.parent)},
             start_new_session=True,  # outlive the hook, which the harness waits on
         )
@@ -206,8 +204,7 @@ NUDGE = (
 
 
 def last_commit(root, *pathspec):
-    r = subprocess.run(["git", "log", "-1", "--format=%ct", "--", *pathspec],
-                       cwd=root, capture_output=True, text=True)
+    r = subprocess.run(["git", "log", "-1", "--format=%ct", "--", *pathspec], cwd=root, capture_output=True, text=True)
     return int(r.stdout) if r.returncode == 0 and r.stdout.strip() else 0
 
 

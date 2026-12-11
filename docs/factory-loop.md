@@ -40,7 +40,10 @@ spec: none
 
 Add `sub(a, b)` to `calc.py`, returning a minus b.
 Tests: one test in `test_calc.py` through the public function `sub`.
+Tunable: none
 ```
+
+A `Tunable:` line gives a number the builder may tune, with its range and the bar it is tuned against, such as `toy interval 2.5–3.5 s; at most 6 of 20 nights asleep when the toy is always taken`. Any other change to what the item states stops the item for your approval.
 
 Only refine writes queue files, and only with you. That makes the queue item the approved design: when an installed skill asks for approval of a design or a plan, the item is the answer and the loop doesn't stop.
 

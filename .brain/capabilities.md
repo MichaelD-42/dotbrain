@@ -2,6 +2,7 @@
 
 <!-- What the project can do now, like a changelog: `- YYYY-MM-DD: capability`, newest at the top. Add a line when work ships, typically the backlog item it closes. -->
 
+- 2026-12-11: A factory builder commits before every report, so a crashed builder's work survives on its branch, and a queue item's `Tunable:` line lets the builder tune a number inside an agreed range without stopping for approval (brain 0.8.5)
 - 2026-12-06: `/loop /brain:factory` orchestrates: a builder subagent per item builds, fixes and ships it, reviewers run as fresh subagents, and the loop session's context grows only by short reports (brain 0.8.0)
 - 2026-12-05: `/brain:refine` turns backlog ideas into `.brain/queue/` items with the user, and `/loop /brain:factory` builds each item in a worktree, reviews it and pushes one commit to `main` (brain 0.7.0)
 - 2026-12-05: At session start (not after compaction) the user sees the first three open backlog items and the total count, as a `systemMessage` banner

@@ -31,14 +31,13 @@ Each step ends on a condition you can check.
 4. **Recovery check.** Let `<name>` be the file name without `.md`. If the branch `factory/<name>` already exists, this is a recovery from a crashed run. If `git worktree list` shows a worktree holding that branch and no builder named `build-<name>` from this session answers, run `git worktree remove <its path>`, without `--force`. If that refuses, go to **Stuck** with the why "a stale worktree <path> holds factory/<name>". Done when no worktree holds `factory/<name>`, or a live builder does.
 5. **Builder.** If a builder named `build-<name>` from this session still answers, use it. Otherwise start one with the Agent tool: `subagent_type: general-purpose`, `name: build-<name>`, `isolation: "worktree"`, and the prompt from **Builder brief** below, filled in. Done when you hold the builder's baseline report. Keep its `worktree:` path.
    - `red-baseline`: write `000-red-suite.md` with the note procedure (`kind: defect`, `done when: the suite passes on origin/main`, the `cause` line as its text), run `git worktree remove <the builder's worktree>`, delete the branch if `git diff --quiet origin/main factory/<name>` shows no change (its only commit is the empty start commit), and end the iteration. The item stays queued behind the defect.
-6. **Rounds.** Send `round` to the builder with SendMessage until a round report says `status: pass`. A round report whose `skills` line names no test-first skill (for a feature) or no debugging skill (for a defect), while one is in your skill listing, does not count: send `round: invoke the skills the brief names with the Skill tool` instead. Compare each report with the one before: the round made progress when `suite` passes more tests, or `cause` changed. After 3 rounds in a row without progress, go to **Stuck**. Done when a report says `pass`.
-7. **Review.** A review pass runs every reviewer below, in this order, one at a time, each as a fresh subagent (`general-purpose`, `isolation: "worktree"`) with the prompt from **Reviewer brief**. After each report, run `git worktree remove <its worktree>`, then `git branch -D <its branch>`:
+6. **Rounds.** Send `round` to the builder with SendMessage until a round report says `status: pass`. On `status: needs-approval`, go to **Stuck** with its `cause` line as the why: only the user can approve a departure from the item or its spec. A round report does not count when its `skills` line names no test-first skill (for a feature) or no debugging skill (for a defect) while one is in your skill listing, or when `suite` has more tests than the report before but `red` says none: send `round: invoke the skills the brief names with the Skill tool, and see each new test fail before its code` instead. Compare each report with the one before: the round made progress when `suite` passes more tests, or `cause` changed. After 3 rounds in a row without progress, go to **Stuck**. Done when a report says `pass`.
+7. **Review.** The first pass runs these reviewers in this order, one at a time, each as a fresh subagent (`general-purpose`, `isolation: "worktree"`) with the prompt from **Reviewer brief**. After each report, run `git worktree remove <its worktree>`, then `git branch -D <its branch>`:
    1. `mattpocock-skills:code-review`.
    2. Claude Code's built-in `code-review` at its default level, never max or ultra.
-   3. Each other skill in your skill listing whose description says it reviews code or a change, such as `security-review` or a repo's own architecture or engineering standard. Leave out a skill that applies fixes, commits, pushes or plays through a whole product, such as `simplify`, `polish` or a full game review.
-   4. `ponytail:ponytail-review`, always last.
+   3. `ponytail:ponytail-review`, always last.
 
-   Skip a reviewer whose skill is not installed. On a `reviewer failed` report, run that reviewer once more; if it fails again, go to **Stuck** with its reason. Minor findings are optional: they never send the change back. If any report in the pass lists Critical or Important findings, send them all to the builder in one message after the pass, `fix: <the finding lines>`, take its round report, and run a new pass from the top. If a second pass also has Critical or Important findings, go to **Stuck**. Done when a pass has ended with `ponytail-review` and no report in it lists a Critical or Important finding.
+   Skip a reviewer whose skill is not installed. On a `reviewer failed` report, run that reviewer once more; if it fails again, go to **Stuck** with its reason. Minor findings are optional: they never send the change back. If the first pass lists Critical or Important findings, note the builder's last `head`, send all those findings in one message, `fix: <the finding lines>`, and take its round report. Then run the fix check: the reviewers whose reports had Critical or Important findings, then `ponytail-review`, each with the fix-check form of the brief, reviewing `<the noted head>..HEAD` against the findings it answers. If the fix check lists a Critical or Important finding, go to **Stuck**. Done when the first pass or the fix check lists no Critical or Important finding.
 8. **Ship.** Send `ship` to the builder. On `pushed: <sha>`, run `git fetch origin` and check that `git log origin/main -1 --format=%h` matches it. Then run `git worktree remove <the builder's worktree>` and `git branch -D factory/<name>`. On `failed:`, go to **Stuck** with that reason. Done when `origin/main` shows the commit and the worktree is gone.
 
 Then go to **Before the next iteration**.
@@ -56,6 +55,8 @@ Item: .brain/queue/<name>.md in the worktree. Spec: <path or none>.
 <the Rules section of the factory skill, verbatim>
 - Commit freely on factory/<name>. Never push until you get "ship".
 - The queue item is the approved design and the approved test boundaries for any skill that asks for approval. Ask nobody anything.
+- Build what the item and its spec state: every value, wording, rule and position. If a test or a measurement shows the item cannot be met as written, do not change it yourself and do not record the change as a decision: commit your work and answer the round with status: needs-approval, giving in cause what would depart and the measurement that shows why.
+- Before you write the code that makes a test pass, run that test and see it fail for the reason it names: an assertion about the missing behaviour, not an import error, a typo or a timeout. A test you never saw fail proves nothing.
 
 Now: run git fetch origin. If the branch factory/<name> exists, run git switch factory/<name> and read its commits first: they are an earlier builder's work. Otherwise run git switch --no-track -c factory/<name> origin/main (tracking writes .git/config, which the sandbox blocks). Then delete the branch your worktree was created on (git branch -D <it>). If factory/<name> has no commits beyond origin/main, run git commit --allow-empty -m "factory: start <name>": the Agent tool deletes a worktree that has no commits and no changes when you stop, and ship squashes this commit away. Then install dependencies the way the repo's README, CLAUDE.md or CI config says. Read the item, its spec, and .brain/decisions.md, principles.md, glossary.md and the rubrics/ that apply. Search the code for anything that already does part of the job. Run the repo's test suite, found the same way, on the untouched worktree.
 
@@ -74,12 +75,13 @@ Later messages from the orchestrator are one of:
   feature: Plan -> Build -> Validate. Plan with superpowers:writing-plans if it is listed, or inline for a small item. For the build, invoke mattpocock-skills:tdd, or superpowers:test-driven-development if that one is not listed.
   defect: Reproduce -> Fix -> Retest. Reproduce means a test that fails because of the defect. Invoke mattpocock-skills:diagnosing-bugs, or superpowers:systematic-debugging if that one is not listed.
   Then run the item's done-when check and the whole suite. Report:
-  status: pass | fail
+  status: pass | fail | needs-approval
   check: <done-when result, one line>
   suite: <passed>/<total>
-  cause: <first failing cause, one line, or "none">
+  cause: <first failing cause, or what would depart from the item and why, one line, or "none">
   head: <short sha>
   skills: <every skill you invoked this round, comma-separated, or "none">
+  red: <each test you added or changed this round and the failure it showed before its code, separated by "; ", or "none">
 - "fix: <finding lines>": one round that answers every finding, with the same skills, then the round report above.
 - "ship": invoke brain:brain before step 2.
   1. git fetch origin && git rebase origin/main, then git reset --soft origin/main, so the branch is one change on top of main.
@@ -103,6 +105,7 @@ Then invoke the skill <reviewer skill> with the Skill tool, with this worktree a
 Item: .brain/queue/<name>.md. Spec: <path or none>.
 Before you end, delete the untracked files you created (caches from running tests), until git status --short prints nothing.
 The item and its spec are what the change was meant to do. Check it against them and against .brain/rubrics/ and .brain/principles.md.
+<fix check only:> This is a fix check. The change to review is <noted head>..HEAD, not origin/main..HEAD; it answers these earlier findings: <their lines>. Repeat each earlier finding the change leaves unfixed, with its severity. Report a new finding only on a line that <noted head>..HEAD changes.
 End your reply with exactly:
   findings: none
 or one line per finding:

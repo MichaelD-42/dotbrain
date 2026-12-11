@@ -233,7 +233,15 @@ class AutoDistillTest(unittest.TestCase):
         self.b = self.root / ".brain"
 
     def tearDown(self):
-        self.tmp.cleanup()
+        # The detached distill run may still hold .distill-log open; Windows refuses to delete an open file.
+        end = time.time() + 10
+        while True:
+            try:
+                return self.tmp.cleanup()
+            except PermissionError:
+                if time.time() > end:
+                    raise
+                time.sleep(0.2)
 
     def brain(self, cmd, **env):
         return subprocess.run(

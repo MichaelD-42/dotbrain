@@ -10,6 +10,7 @@ corrections, preferences or quality bars worth keeping. Writes them to
 """
 
 import argparse
+import functools
 import json
 import os
 import shutil
@@ -77,8 +78,15 @@ def parse_ts(s):
     return datetime.fromisoformat(s.replace("Z", "+00:00"))
 
 
+@functools.cache
+def canonical(path):
+    # One spelling per directory: symlinks, Windows 8.3 short names, case and "/" against "\\" all differ otherwise.
+    return os.path.normcase(os.path.realpath(path)) if path else ""
+
+
 def inside(cwd, root):
-    return cwd == root or cwd.startswith(root + os.sep)
+    cwd, root = canonical(cwd), canonical(root)
+    return bool(cwd) and (cwd == root or cwd.startswith(root.rstrip(os.sep) + os.sep))
 
 
 def exchanges(projects, root, since):

@@ -94,6 +94,13 @@ class ExchangesTest(unittest.TestCase):
         self.assertEqual(got[0]["reply"], "")
         self.assertEqual(got[1]["reply"], "Here is X.")
 
+    def test_prompt_from_another_spelling_of_the_repo_path_counts(self):
+        # A symlink here; on Windows the same mismatch comes from 8.3 short names, case and "/" against "\\".
+        link = self.repo.parent / "link"
+        link.symlink_to(self.repo, target_is_directory=True)
+        self.transcript([human("via the link", str(link))])
+        self.assertEqual([e["prompt"] for e in self.exchanges()], ["via the link"])
+
     def test_filters_other_repos_automation_sidechains_and_old(self):
         r = str(self.repo)
         self.transcript(

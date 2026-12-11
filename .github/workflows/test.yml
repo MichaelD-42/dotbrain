@@ -23,3 +23,5 @@ jobs:
           python-version: "3.12"  # the plugin's floor
       # No LLM calls: the evals' own tests fake the nested claude, so the suite needs only python and git.
       - run: uv run --locked pytest -q
+      - if: matrix.os == 'ubuntu-latest'
+        run: uvx ruff@0.17.7 format --check  # same version as local; config in pyproject.toml

@@ -34,6 +34,13 @@ class SkillsTest(unittest.TestCase):
         # /loop re-invokes its prompt through the Skill tool, which refuses a skill with this flag.
         self.assertNotIn("disable-model-invocation", found["factory"])
 
+    def test_factory_mutation_testing_runs_once_per_item(self):
+        # Mutation testing is slow, so the builder runs it in one round per item and reports the skipped form after.
+        text = (SKILLS / "factory" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("run mutation testing once per item", text)
+        self.assertIn("mutants: skipped (ran at <sha>)", text)
+        self.assertNotIn("the whole suite, and mutation testing on the files you changed", text)
+
 
 if __name__ == "__main__":
     unittest.main()

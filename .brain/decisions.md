@@ -86,3 +86,6 @@ First passes returned six to eight Important robustness findings beyond the item
 
 ## 2026-12-12: Reviewers of one pass run in parallel; the builder stays one at a time
 Each reviewer already works in its own worktree on a fixed commit and reports without seeing the others, so running them one after another only added wall-clock time, and ponytail gains nothing from going last. The builder stays alone because its rounds change the commit the reviewers read. Lost: a reviewer seeing what the ones before it found. Replaces: the "ponytail last" in "The factory ships to trunk after its own review, with no pull requests".
+
+## 2026-12-12: The builder runs mutation testing once per item, not every round
+A mutation run is slow and every round and fix round repeated it on the same files, while later rounds mostly touch tests or a finding's lines. One run on `origin/main..HEAD`, once the suite and done-when check pass, keeps the guard; it reruns only until no mutant survives. Lost: mutants in code that later rounds and fix rounds change.

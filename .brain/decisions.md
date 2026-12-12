@@ -41,8 +41,17 @@ Reviews already run inside the loop (Pocock and the built-in `code-review`, pony
 ## 2026-12-05: Queue items are one file each, built in a worktree each
 A refined item needs room for its exit check and spec link, and one file per item lets parallel factory sessions later claim work without merge conflicts. A worktree per item keeps the main checkout free for a refine session, and lets a stuck item keep its branch for inspection. Lost: a one-line queue, and a little disk space and dependency install per item.
 
+## 2026-12-05: The factory is skills run by /loop inside the brain plugin, not a workflow script or headless runner
+Loops written as skill instructions stay simple and improve as the model does, and installed plugins (Pocock, ponytail, superpowers) fill each phase. The queue lives in `.brain/`, so the skills belong in `brain`. Lost: identical steps on every run, which a workflow script gives, and running without an open session, which a headless `claude -p` runner gives.
+
+## 2026-12-05: The user's personal rule files stay out of the plugin
+They encode one person's style and name other private projects, and Claude Code already loads `~/.claude/rules/`, so a plugin copy would cost context twice and drift. They live in a private settings repo. Only generic safe-shipping rules, such as committing by path and never skipping hooks, go into the factory skill. Lost: the user's full setup on other people's machines.
+
 ## 2026-12-06: The factory session orchestrates; one resumed builder subagent per item does the work
-A `/loop` session that builds every item itself fills its context with code, test output and findings, and it runs for hours. The orchestrator now never edits, tests or reads diffs. A builder subagent per item, resumed with SendMessage, runs the baseline, the rounds, the fixes and the ship, and it reports in fixed lines. Lost: the orchestrator seeing the code it ships; a subagent pushes to `main`.
+A `/loop` session that builds every item itself fills its context with code, test output and findings over hours of running. So the orchestrator only dispatches and reads short reports, and one builder subagent per item does the building, fixing and shipping. Lost: the orchestrator seeing the code it ships; a subagent pushes to `main`.
 
 ## 2026-12-11: Factory review is Pocock, the built-in `code-review` and ponytail, and the second pass checks only the fixes
 In the 0.8.3 runs six reviewers per pass cost 1.5 to 3 times as much as building, three of them found nothing the others missed, and a fresh second full pass found new issues every time, so every large feature went to Stuck. Checking only the fix lets review end. Lost: what a fresh second look would find outside the fix. Replaces: "Factory review runs every review skill, ponytail last, and Minor findings never block".
+
+## 2026-12-12: Pocock's skills replace superpowers in refine and the factory
+superpowers is disabled on the user's machine, so its references in refine, the factory builder and the session guide only reached their fallbacks. Refine sends UI questions to `prototype`, builders plan inline, and the guide still sends plans and specs to `.brain/plans/` and `.brain/specs/` by instruction, as before. Lost: superpowers' Visual Companion and written plans; re-enabling it brings them back.

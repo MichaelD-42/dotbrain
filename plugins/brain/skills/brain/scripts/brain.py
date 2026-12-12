@@ -335,8 +335,8 @@ def write_stamp(path, text):
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".")
     os.close(fd)
     try:
-        # surrogateescape: old bytes back exactly
-        Path(tmp).write_text(text, encoding="utf-8", errors="surrogateescape")
+        # surrogateescape and newline="": old bytes back exactly, with no "\r\n" from Windows text mode
+        Path(tmp).write_text(text, encoding="utf-8", errors="surrogateescape", newline="")
         os.replace(tmp, path)
     except OSError:
         os.unlink(tmp)

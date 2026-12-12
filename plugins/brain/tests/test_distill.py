@@ -643,6 +643,21 @@ class AutoDistillTest(unittest.TestCase):
                 brain.maybe_distill(self.b)
         self.assertEqual((self.b / ".distill-stamp").read_bytes(), b"\xff\xfe\n")
 
+    def test_failed_start_restores_stamp_bytes_where_text_mode_writes_crlf(self):
+        # Windows text mode turns "\n" into "\r\n"; _pyio reads os.linesep, so this runs that translation on any OS.
+        import _pyio
+
+        before = f"{NOW.isoformat()}\n{(NOW - timedelta(days=40)).isoformat()}\n".encode()
+        (self.b / ".distill-stamp").write_bytes(before)
+        with (
+            mock.patch.object(os, "linesep", "\r\n"),
+            mock.patch.object(io, "open", _pyio.open),
+            mock.patch.object(brain.subprocess, "Popen", side_effect=OSError("no python")),
+        ):
+            with self.assertRaises(OSError):
+                brain.maybe_distill(self.b, NOW - timedelta(days=30))
+        self.assertEqual((self.b / ".distill-stamp").read_bytes(), before)
+
     def test_earliest_owed_start_compares_times_not_strings(self):
         # 05:00+09:00 on 1 Nov is 20:00 UTC on 31 Oct: earlier than 21:00 UTC, though it sorts later as a string.
         (self.b / ".distill-stamp").write_text(f"{NOW.isoformat()}\n2026-11-01T05:00:00+09:00\n")

@@ -36,7 +36,7 @@ Long sessions and loops may never end, and compaction drops what wasn't written,
 Ticked lines piled up in the backlog and the distill prompt, and git history already keeps them. What the project can do now is worth one read, so `capabilities.md` holds a dated line per shipped capability, newest first, like a changelog. Lost: the done list in the backlog itself, and a second file the skill has to remember to write.
 
 ## 2026-12-05: The factory ships to trunk after its own review, with no pull requests
-Reviews already run inside the loop (Pocock and the built-in `code-review`, ponytail last), the suite and the CI commands gate the push, and a red CI run becomes a defect item. A pull request would only add a wait for a human or a second agent. Lost: a merge button per change; the user steers through the queue instead.
+Reviews already run inside the loop (Pocock, the built-in `code-review` and ponytail), the suite and the CI commands gate the push, and a red CI run becomes a defect item. A pull request would only add a wait for a human or a second agent. Lost: a merge button per change; the user steers through the queue instead.
 
 ## 2026-12-05: Queue items are one file each, built in a worktree each
 A refined item needs room for its exit check and spec link, and one file per item lets parallel factory sessions later claim work without merge conflicts. A worktree per item keeps the main checkout free for a refine session, and lets a stuck item keep its branch for inspection. Lost: a one-line queue, and a little disk space and dependency install per item.
@@ -83,3 +83,6 @@ The SessionStart hook stamps a 7-day run in any repo whose `.brain/` exists when
 
 ## 2026-12-12: Review sends only in-scope findings to the fix round, allows a second fix round on the fix's own lines, and resumes a stuck item at the fix check
 First passes returned six to eight Important robustness findings beyond the item, and one new finding on a fix round's lines sent each item to stuck (zunft 001, vogt 002 and 003). Reviewers tag `fix` or `follow-up` and keep the skill's severity; follow-ups become backlog lines at ship. Designed in zunft's blueprint spec and ported here first, because this loop builds the successors until cutover. Lost: review findings outside the item get fixed later, not now.
+
+## 2026-12-12: Reviewers of one pass run in parallel; the builder stays one at a time
+Each reviewer already works in its own worktree on a fixed commit and reports without seeing the others, so running them one after another only added wall-clock time, and ponytail gains nothing from going last. The builder stays alone because its rounds change the commit the reviewers read. Lost: a reviewer seeing what the ones before it found. Replaces: the "ponytail last" in "The factory ships to trunk after its own review, with no pull requests".

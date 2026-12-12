@@ -82,11 +82,16 @@ Before a repo's first real loop on an adapted blueprint, `/brain:adapt` replays 
 
 The stuck count is red above zero, and the age turns amber after 10 minutes without a new status. Phase 1 (queue item 007) reads git only and shows the item, queued, shipped and stuck. Phase 2 adds stage, round, suite and age from the status file, with git as the fallback when no status file exists.
 
+## A second fix check for findings on the fix's own lines
+
+Agreed with the user on 2026-12-12 after the 0.8.7 loop, and in item 008 right after it, where four of five fix checks sent the item to stuck and every time the built-in `code-review` rated new problems on lines the fix round wrote as Important (001, 005, 007, 008). Only an earlier finding the fix left unfixed still goes straight to stuck. A fix check that lists only new Critical or Important findings, all on lines the fix round wrote, gets one more fix round and a second fix check limited to that round's lines; any Critical or Important finding there goes to stuck. A fix-check reviewer marks a repeated finding by starting its summary with `unfixed:`, so the orchestrator can tell the two apart from the report alone. The loop stays bounded: at most two fix rounds per item. This ships as its own item before step 1 below, and step 1 then describes the protocol with it.
+
 ## Order of work
 
 After the 0.8.7 comparison, split into queue items in this order. Each protocol item gets a loop run before the next one, per the rule in `CLAUDE.md`.
 
-1. The default blueprint and worker files, with `x-brain.report`, describing today's protocol unchanged; the contract test reads the frontmatter.
+0. The second fix check, above, as a change to `SKILL.md` step 7 and the reviewer brief.
+1. The default blueprint and worker files, with `x-brain.report`, describing today's protocol unchanged. Each brief's text moves into its worker file's body and `SKILL.md` points to it, so no report format exists twice; the contract test reads the worker files only, and also checks the step-5 clause that `ready` goes to step 6 (from dropped item 001).
 2. `factory_check.py` with the seven invariants, tested against the default and against broken fixtures.
 3. The orchestrator drives the blueprint; `SKILL.md` shrinks to the interpreter.
 4. Overlays, plus `/brain:adapt` with the check and the one-task replay.

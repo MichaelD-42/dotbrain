@@ -11,3 +11,7 @@ The five default roles, kept as states of backlog lines and queue files rather t
 ### Domain docs
 
 Single-context. The glossary is `.brain/glossary.md` and decisions are in `.brain/decisions.md`, with no `GLOSSARY.md` or `docs/adr/`. See `docs/agents/domain.md`.
+
+### Factory changes
+
+A change to the factory's steps, report formats or review protocol gets a short spec in `.brain/specs/` before it is built, and a loop run on the new version before the next protocol change.

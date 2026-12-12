@@ -12,10 +12,11 @@ def user(text):
     return {"type": "user", "message": {"content": text}}
 
 
-def tool(name, id_="t", out_tokens=10, **inp):
+def tool(name, id_="t", out_tokens=10, msg_id=None, **inp):
     return {
         "type": "assistant",
         "message": {
+            "id": msg_id or f"msg-{id_}-{name}",
             "content": [{"type": "tool_use", "id": id_, "name": name, "input": inp}],
             "usage": {"output_tokens": out_tokens},
         },
@@ -110,6 +111,30 @@ class FactoryRunsTest(unittest.TestCase):
             ],
         )
         self.assertIn("note: 1 agents, 1234 tokens", self.report())
+
+    def test_one_answer_split_over_records_counts_its_tokens_once(self):
+        # Claude Code writes one answer's text and tool calls as separate lines, each repeating its usage.
+        self.agent(
+            "agent-n",
+            "Note",
+            [
+                user("Run git fetch origin. make exactly these edits: x"),
+                tool("Bash", id_="a", out_tokens=100, msg_id="m1", command="git add x"),
+                tool("Bash", id_="b", out_tokens=100, msg_id="m1", command="git commit"),
+            ],
+        )
+        self.assertIn("note: 1 agents, 100 tokens", self.report())
+
+    def test_windows_test_path_is_not_a_source_edit(self):
+        self.agent(
+            "agent-b",
+            "Build",
+            [
+                user("You are the builder for one factory queue item."),
+                tool("Edit", file_path="C:\\w\\tests\\test_calc.py"),
+            ],
+        )
+        self.assertIn("source edits after a red run: 0/0", self.report())
 
 
 if __name__ == "__main__":

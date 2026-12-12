@@ -37,7 +37,7 @@ Each step ends on a condition you can check.
    2. Claude Code's built-in `code-review` at its default level, never max or ultra.
    3. `ponytail:ponytail-review`, always last.
 
-   Skip a reviewer whose skill is not installed. On a `reviewer failed` report, run that reviewer once more; if it fails again, go to **Stuck** with its reason. Minor findings are optional: they never send the change back. If the first pass lists Critical or Important findings, note the builder's last `head`, send all those findings in one message, `fix: <the finding lines>`, and take its round report. Then run the fix check: the reviewers whose reports had Critical or Important findings, then `ponytail-review`, each with the fix-check form of the brief, reviewing `<the noted head>..HEAD` against the findings it answers. If the fix check lists a Critical or Important finding, go to **Stuck**. Done when the first pass or the fix check lists no Critical or Important finding.
+   Skip a reviewer whose skill is not installed. On a `reviewer failed` report, run that reviewer once more; if it fails again, go to **Stuck** with its reason. Minor findings are optional: they never send the change back. If the first pass lists Critical or Important findings, note the builder's last `head`, send all those findings in one message, `fix: <the finding lines>`, and take its round report. Treat that report as in step 6: on `needs-approval`, go to **Stuck**; on `fail`, send `round` until it passes or step 6's no-progress rule sends the item to **Stuck**. Then run the fix check: the reviewers whose reports had Critical or Important findings, then `ponytail-review`, each with the fix-check form of the brief, reviewing `<the noted head>..HEAD` against the findings it answers. If the fix check lists a Critical or Important finding, go to **Stuck**. Done when the first pass or the fix check lists no Critical or Important finding.
 8. **Ship.** Send `ship` to the builder. On `pushed: <sha>`, run `git fetch origin` and check that `git log origin/main -1 --format=%h` matches it. Then run `git worktree remove <the builder's worktree>` and `git branch -D factory/<name>`. On `failed:`, go to **Stuck** with that reason. Done when `origin/main` shows the commit and the worktree is gone.
 
 Then go to **Before the next iteration**.
@@ -97,8 +97,6 @@ Later messages from the orchestrator are one of:
   On a rejected push: git fetch origin && git rebase origin/main, rerun the CI commands, push again.
   6. Delete the untracked files your work created (caches, build output), never a tracked file, until git status --short prints nothing. Report:
   pushed: <short sha>   or   failed: <one-line reason>
-- "commit what is left": commit every source change on factory/<name>, and delete untracked caches and build output, until git status --short prints nothing. Report:
-  head: <short sha>
 ```
 
 ## Reviewer brief
@@ -122,7 +120,7 @@ and then:
 
 ## Stuck
 
-Send `commit what is left` to the builder, then run `git worktree remove <the builder's worktree>`, without `--force`: the tree is clean. Keep the branch. With the note procedure, append `- [ ] <title> (stuck: <why, one line>; branch factory/<name>)` to the top of the backlog's items, delete the queue file, add a backlog line for each test the builder reported as flaky, and add a journal line saying what was tried, ending with `factory: <rounds> rounds, <fix rounds> fix rounds, stuck at <step>`. Take the why from the last round or review report. Only this note reaches `main`, never the failed work. Done when the note is on `origin/main` and the next iteration can start.
+Run `git worktree remove <the builder's worktree>`, without `--force`: the builder commits before every report, so the tree is clean. Keep the branch. With the note procedure, append `- [ ] <title> (stuck: <why, one line>; branch factory/<name>)` to the top of the backlog's items, delete the queue file, add a backlog line for each test the builder reported as flaky, and add a journal line saying what was tried, ending with `factory: <rounds> rounds, <fix rounds> fix rounds, stuck at <step>`. Take the why from the last round or review report. Only this note reaches `main`, never the failed work. Done when the note is on `origin/main` and the next iteration can start.
 
 ## Note procedure
 

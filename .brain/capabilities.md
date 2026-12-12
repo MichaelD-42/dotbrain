@@ -2,6 +2,7 @@
 
 <!-- What the project can do now, like a changelog: `- YYYY-MM-DD: capability`, newest at the top. Add a line when work ships, typically the backlog item it closes. -->
 
+- 2026-12-12: CI runs the test suite on windows-latest as well as ubuntu-latest, so a read or write that depends on the locale's encoding fails there (brain 0.8.7)
 - 2026-12-11: The SessionStart digest lists the queued items' titles in the order the factory builds them; distill finds a `claude.cmd` on Windows (brain 0.8.6)
 - 2026-12-11: The factory clears leftover worktrees each iteration, counts a test as red only if it also fails alone, files flakes as backlog lines, treats a surviving mutant in changed lines as a failing test, ends each item's journal entry with a `factory:` line of rounds and fix rounds, and `factory_runs.py` summarises a loop from its transcripts (brain 0.8.6)
 - 2026-12-11: A factory builder commits before every report, so a crashed builder's work survives on its branch, and a queue item's `Tunable:` line lets the builder tune a number inside an agreed range without stopping for approval (brain 0.8.5)

@@ -52,7 +52,7 @@ def agent(path):
     meta = path.with_suffix(".meta.json")
     a = {"desc": json.loads(meta.read_text()).get("description", "") if meta.exists() else path.stem}
     a.update(role=None, skills=[], tokens=0, src=0, src_after_red=0, runs=0, red=0, report="")
-    last_run, pending = None, set()
+    last_run, pending, counted = None, set(), set()
     for r in records(path):
         msg = r.get("message") or {}
         if r.get("type") == "user":
@@ -66,8 +66,11 @@ def agent(path):
             continue
         if r.get("type") != "assistant":
             continue
-        u = msg.get("usage") or {}
-        a["tokens"] += u.get("output_tokens", 0) + u.get("cache_creation_input_tokens", 0)
+        # One answer is written as several records, each repeating the answer's usage: count it once.
+        if msg.get("id") not in counted:
+            counted.add(msg.get("id"))
+            u = msg.get("usage") or {}
+            a["tokens"] += u.get("output_tokens", 0) + u.get("cache_creation_input_tokens", 0)
         for b in msg.get("content", []):
             if b.get("type") != "tool_use":
                 continue
@@ -77,7 +80,7 @@ def agent(path):
             elif name == "SubagentHandback":
                 a["report"] = json.dumps(inp).replace("\\n", "\n")
             elif name in ("Edit", "Write", "MultiEdit"):
-                f = inp.get("file_path", "")
+                f = inp.get("file_path", "").replace("\\", "/")
                 if not TEST_FILE.search(f) and "/.brain/" not in f:
                     a["src"] += 1
                     a["src_after_red"] += last_run == "red"

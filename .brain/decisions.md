@@ -70,3 +70,6 @@ The person ruled that "a loop run on the new version" means the next factory loo
 
 ## 2026-12-12: Setup writes the tracker mapping as marked files from a plugin template, not through the SessionStart hook
 Codex reads files but never our hooks, and Pocock's own setup looks for the `## Agent skills` block, so injecting the mapping would leave both blind. A hash marker lets a rerun refresh unedited copies and leave edited ones for the user, which ends the drift between repos. Lost: a repo without copies of the convention, which the 2026-11-28 plugin decision preferred.
+
+## 2026-12-12: The report-contract test waits for the blueprint's worker frontmatter instead of marking today's SKILL.md
+Item 001 stuck because SKILL.md's briefs mix indented prose with report lines, so a test cannot find them without a marker. The blueprint spec already moves report fields to `x-brain.report` frontmatter, so a marker added now would be thrown away; the test and the `ready` clause join the blueprint's first item, and the 001 branch is deleted. Lost: a contract guard on the factory until that item ships.

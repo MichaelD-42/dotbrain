@@ -76,3 +76,7 @@ Item 001 stuck because SKILL.md's briefs mix indented prose with report lines, s
 
 ## 2026-12-12: Mutation-test the scripts with cosmic-ray, not mutmut
 mutmut 3 switches a mutant on only when the function's module name matches the file path, but the tests import `distill` from `sys.path` and run `brain.py` and `factory_runs.py` as `__main__`, so mutmut stops before running any mutant. cosmic-ray mutates the file on disk and runs the suite as a command, so subprocesses see the mutant. Not in CI: a full run takes about an hour. Lost: mutmut's speed and its in-process trampolines.
+
+## 2026-12-12: Setup's first distill runs once per repo, guarded by its own marker rather than the hook's stamp
+
+The SessionStart hook stamps a 7-day run in any repo whose `.brain/` exists when the session opens, so a setup run guarded by that stamp would never read days 8 to 30 in the repos setup is for. Setup's run reads from 30 days back through `maybe_distill` and is skipped only when `.brain/.distill-setup` exists. Lost: proposals for days 1 to 7 can appear twice when both runs start on the same day.

@@ -19,7 +19,7 @@ Setup today is the brain skill running `brain.py init`, which scaffolds `.brain/
 3. **Tracker mapping.** Setup answers Pocock's setup questions itself, because `/setup-matt-pocock-skills` is user-only and its defaults (GitHub Issues, `.scratch/`) conflict with `.brain/`: the tracker is `.brain/` (backlog lines and queue files), the five triage roles are states of those, and the domain docs are single-context (`.brain/glossary.md`, `.brain/decisions.md`). Init writes the result; this phase shows the diff for any mapping file the repo edited and asks whether to replace it.
 4. **Principles.** Proposes edits to the repo's `.brain/principles.md` that fit its language and tools (in a TypeScript repo, Mutator names Stryker; a rule whose tool is unavailable is cut). The user approves each edit. The seed in the plugin stays as it is.
 5. **Prerequisites.** `brain.py doctor` and its report.
-6. **First distill.** Started in the background with `--days 30`, so an adopting repo's earlier sessions yield proposals for review.
+6. **First distill.** `brain.py distill` starts distill in the background through `maybe_distill` with `--since` 30 days back, so an adopting repo's earlier sessions yield proposals for review. It runs once per repo: the marker `.brain/.distill-setup` stops a rerun, and a fresh weekly stamp from the SessionStart hook does not.
 7. **Commit.** One local commit of the files setup created or changed, by path. No push.
 8. **Report.** What was written, what is missing with its fix, and that the proposals file will appear in the digest. Once `/brain:adapt` exists, setup offers it here.
 

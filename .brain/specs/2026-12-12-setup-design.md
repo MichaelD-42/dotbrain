@@ -36,8 +36,8 @@ Pocock's skills read no particular file: each expects the tracker and labels "pr
 
 Prints one line per prerequisite of the factory, `ok <what>` or `missing <what>: <fix>`, and exits 0 either way:
 
-- an `origin` remote that has a `main` branch;
-- a CI config (`.github/workflows/*.yml`) that runs a test command;
+- an `origin` remote, and an `origin/main` ref from the last fetch, read locally with no network call;
+- a CI config: at least one `.github/workflows/*.yml`, each named in the report. Whether it runs the tests is not judged: the factory runs every command in it;
 - `gh` on PATH;
 - `.claude/worktrees/` in `.git/info/exclude`, which doctor adds itself (local and reversible) and then reports as ok;
 - `mattpocock-skills` and `ponytail` enabled in `~/.claude/settings.json`.

@@ -18,7 +18,7 @@ The autonomous build mode started as `/loop /brain:factory`. Inner loop: Queue >
 The second review pass, after the builder answers first-pass Critical or Important findings. The reviewers that raised them, then ponytail, review only the fix against those findings; a Critical or Important finding left sends the item to stuck.
 
 ## Init
-`brain.py init`, the scaffold step of setup: it creates the `.brain/` files and directories that are missing and never overwrites one that exists.
+`brain.py init`, the scaffold step of setup: it creates the `.brain/` files and directories that are missing and writes the tracker mapping. It overwrites nothing except a mapping file or block it wrote itself and nobody has edited since.
 
 ## Note procedure
 How the factory puts a queue, backlog or journal change that carries no code onto `main`: a fresh subagent in its own worktree makes exactly the named edits, commits them by name and pushes.

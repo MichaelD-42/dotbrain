@@ -1,3 +1,4 @@
+<!-- brain:setup 993382edb1b1 -->
 # Domain Docs
 
 This is a single-context repo. Its domain docs live in `.brain/`. There is no root `GLOSSARY.md` and no `docs/adr/`, and you must not create them.

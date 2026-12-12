@@ -8,7 +8,7 @@ allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/brain.py *)
 
 `.brain/` is the project's durable memory: what a fresh session needs to know and cannot get from the code or git history. Reading is plain search (`rg --hidden <pattern> .brain`). This skill covers writing.
 
-**Set up:** `python3 ${CLAUDE_SKILL_DIR}/scripts/brain.py init` from the repo root. It never overwrites existing files.
+**Set up:** `python3 ${CLAUDE_SKILL_DIR}/scripts/brain.py init` from the repo root. It also writes the tracker mapping (`docs/agents/` and the `## Agent skills` block) from `templates/`, refreshes copies it wrote that nobody edited, lists the ones it left, and never overwrites anything else. `brain.py doctor` prints `ok` or `missing` for each prerequisite of the factory.
 
 ## What goes where
 

@@ -1,3 +1,4 @@
+<!-- brain:setup e2adfe4c77fb -->
 # Issue tracker: .brain backlog and queue
 
 Work for this repo lives in `.brain/`, not in GitHub Issues or `.scratch/`.

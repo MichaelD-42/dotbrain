@@ -217,13 +217,18 @@ def stage(case, arm, dst):
     git(repo, "init", "-q")
     git(repo, "config", "user.name", "Eval")
     git(repo, "config", "user.email", "eval@example.invalid")
+    # Init runs beside the repo and only its .brain/ moves in: init's tracker mapping (CLAUDE.md, docs/agents/)
+    # would change what the session sees from the recorded baseline.
+    scaffold = dst / "scaffold"
+    scaffold.mkdir()
     subprocess.run(
         [sys.executable, str(PLUGIN / "skills/brain/scripts/brain.py"), "init"],
-        cwd=repo,
-        env={**os.environ, "CLAUDE_PROJECT_DIR": str(repo)},
+        cwd=scaffold,
+        env={**os.environ, "CLAUDE_PROJECT_DIR": str(scaffold)},
         check=True,
         capture_output=True,
     )
+    shutil.move(scaffold / ".brain", repo / ".brain")
     for rel, text in case["brain"].items():
         (repo / ".brain" / rel).parent.mkdir(parents=True, exist_ok=True)
         (repo / ".brain" / rel).write_text(text)

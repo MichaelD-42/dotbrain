@@ -1,3 +1,4 @@
+<!-- brain:setup f2330de15923 -->
 # Triage Labels
 
 The skills speak in terms of five canonical triage roles. This repo has no issue labels: each role is a state of an item in `.brain/` (see `issue-tracker.md`).

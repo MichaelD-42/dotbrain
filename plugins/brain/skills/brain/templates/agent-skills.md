@@ -1,0 +1,13 @@
+## Agent skills
+
+### Issue tracker
+
+Work lives in `.brain/`: untriaged items in `.brain/backlog.md`, items ready for an agent in `.brain/queue/`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default roles, kept as states of backlog lines and queue files rather than GitHub labels. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context. The glossary is `.brain/glossary.md` and decisions are in `.brain/decisions.md`, with no `GLOSSARY.md` or `docs/adr/`. See `docs/agents/domain.md`.

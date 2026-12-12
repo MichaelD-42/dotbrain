@@ -259,6 +259,9 @@ class RunnerTest(unittest.TestCase):
                 self.assertLess(abs((datetime.now(timezone.utc) - stamp).total_seconds()), 60)
                 for f in case["files"]:
                     self.assertTrue((repo / f).is_file(), f)
+                # Only the case's files and its brain: init's tracker mapping would change what the session sees.
+                tracked = subprocess.run(["git", "ls-files"], cwd=repo, capture_output=True, text=True).stdout.split()
+                self.assertEqual({t for t in tracked if not t.startswith(".brain/")}, set(case["files"]))
                 self.assertEqual(seed["decisions.md"], case["brain"]["decisions.md"])
                 self.assertEqual((Path(d) / "plugin/.claude-plugin/plugin.json").is_file(), arm == "plugin")
 

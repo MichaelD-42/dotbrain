@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Project brain. `init` scaffolds .brain/; `context` prints the SessionStart digest; `nudge` is the Stop hook.
+"""Project brain. `init` scaffolds .brain/ and the tracker mapping; `doctor` checks the factory's prerequisites;
+`context` prints the SessionStart digest; `nudge` is the Stop hook.
 
 Both hooks are silent without .brain/.
 """
 
+import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -21,6 +24,9 @@ SEED = {
 }
 # Seeded engineering standard, adapted from ub-mode; a file so its sixty lines stay out of this one.
 TEMPLATE = Path(__file__).with_name("principles.md")
+# The tracker mapping for Pocock's skills; see .brain/specs/2026-12-12-setup-design.md.
+TEMPLATES = Path(__file__).parent.parent / "templates"
+MARK, END = re.compile(r"<!-- brain:setup ([0-9a-f]{12}) -->"), "<!-- brain:setup end -->"
 DIRS = ("journal", "plans", "specs", "scripts", "rubrics", "evals", "queue")
 
 GUIDE = """\
@@ -73,6 +79,136 @@ def init(root):
     if not (b / "principles.md").exists():
         shutil.copyfile(TEMPLATE, b / "principles.md")
     print(f"brain ready at {b}")
+    for t in sorted((TEMPLATES / "docs/agents").glob("*.md")):
+        mapping_file(root, t.relative_to(TEMPLATES).as_posix(), t.read_text(encoding="utf-8"))
+    mapping_block(root, (TEMPLATES / "agent-skills.md").read_text(encoding="utf-8"))
+
+
+def mark(body):
+    return f"<!-- brain:setup {hashlib.sha256(body.encode('utf-8')).hexdigest()[:12]} -->\n"
+
+
+def edited(marker, body):
+    """True unless the marker's hash still matches the body below it."""
+    return mark(body) != marker + "\n"
+
+
+def joined(old, new):
+    """`new` appended to `old` on a line of its own."""
+    return old + ("\n" if old and not old.endswith("\n") else "") + new
+
+
+def utf8(p, name):
+    """The file's text, or None after listing it as left when it is not UTF-8."""
+    try:
+        return p.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        print(f"left {name}: not UTF-8, so the repo wrote it")
+
+
+def mapping_file(root, rel, body):
+    p = root / rel
+    if not p.exists():
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(mark(body) + body, encoding="utf-8")
+        return
+    if (text := utf8(p, rel)) is None:
+        return
+    first, _, old = text.partition("\n")
+    if not MARK.fullmatch(first):
+        print(f"left {rel}: no brain:setup marker, so the repo wrote it")
+    elif edited(first, old):
+        print(f"left {rel}: edited since setup wrote it")
+    elif old != body:
+        p.write_text(mark(body) + body, encoding="utf-8")
+
+
+def mapping_block(root, body):
+    """The `## Agent skills` block, between its marker and END, in CLAUDE.md, else AGENTS.md, else a new CLAUDE.md."""
+    p = next((root / n for n in ("CLAUDE.md", "AGENTS.md") if (root / n).exists()), root / "CLAUDE.md")
+    if (text := utf8(p, p.name) if p.exists() else "") is None:
+        return
+    rows = text.splitlines(keepends=True)
+    start = next((i for i, l in enumerate(rows) if MARK.fullmatch(l.rstrip("\n"))), None)
+    if start is None:
+        add_block(p, text, body)
+    else:
+        refresh_block(p, rows, start, body)
+
+
+def block(body):
+    return mark(body) + body + END + "\n"
+
+
+def add_block(p, text, body):
+    if "## Agent skills" in text.splitlines():
+        print(f"left {p.name}: its ## Agent skills block has no brain:setup marker, so the repo wrote it")
+    else:
+        p.write_text(joined(text, ("\n" if text else "") + block(body)), encoding="utf-8")
+
+
+def refresh_block(p, rows, start, body):
+    stop = next((i for i, l in enumerate(rows) if l.rstrip("\n") == END), None)
+    if stop is None or edited(rows[start].rstrip("\n"), "".join(rows[start + 1 : stop])):
+        print(f"left {p.name}: its ## Agent skills block was edited since setup wrote it")
+    elif "".join(rows[start + 1 : stop]) != body:
+        p.write_text("".join(rows[:start]) + block(body) + "".join(rows[stop + 1 :]), encoding="utf-8")
+
+
+def git(root, *args):
+    return subprocess.run(["git", *args], cwd=root, capture_output=True, encoding="utf-8")
+
+
+def remote_check(root):
+    # Local only: the ref from the last fetch, so no network call, ssh prompt or leftover process.
+    if git(root, "remote", "get-url", "origin").returncode:
+        return False, "origin remote", "git remote add origin <url>"
+    has_main = not git(root, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/main").returncode
+    return has_main, "origin/main", "git fetch origin (push main first if the remote is empty)"
+
+
+def ci_check(root):
+    # Not judged whether a workflow runs the tests: the factory runs every command in it.
+    workflows = sorted(p.relative_to(root).as_posix() for p in (root / ".github/workflows").glob("*.yml"))
+    what = f"CI config: {', '.join(workflows)}" if workflows else "CI config"
+    return bool(workflows), what, "add a .github/workflows/*.yml that runs the test suite"
+
+
+def exclude_check(root):
+    """Local and reversible, so doctor adds the line instead of reporting it missing."""
+    what = ".claude/worktrees/ in .git/info/exclude"
+    r = git(root, "rev-parse", "--git-path", "info/exclude")
+    if r.returncode:
+        return False, what, "run git init"
+    exclude = root / r.stdout.strip()
+    try:
+        if ".claude/worktrees/" not in lines(exclude):
+            exclude.parent.mkdir(exist_ok=True)
+            old = exclude.read_text(encoding="utf-8") if exclude.exists() else ""
+            exclude.write_text(joined(old, ".claude/worktrees/\n"), encoding="utf-8")
+    except (OSError, ValueError):  # ValueError: an exclude file that is not UTF-8
+        return False, what, "add the line .claude/worktrees/ to .git/info/exclude"
+    return True, what, ""
+
+
+def plugins_check():
+    try:
+        enabled = json.loads((Path.home() / ".claude/settings.json").read_text(encoding="utf-8")).get(
+            "enabledPlugins", {}
+        )
+    except (OSError, ValueError, AttributeError):
+        enabled = {}
+    on = {k.partition("@")[0] for k, v in enabled.items() if v is True} if isinstance(enabled, dict) else set()
+    off = [n for n in ("mattpocock-skills", "ponytail") if n not in on]
+    what = f"{', '.join(off) or 'mattpocock-skills, ponytail'} enabled in ~/.claude/settings.json"
+    return not off, what, "install and enable with /plugin"
+
+
+def doctor(root):
+    """One line per prerequisite of the factory: `ok <what>` or `missing <what>: <fix>`. Always exits 0."""
+    gh = bool(shutil.which("gh")), "gh on PATH", "install the GitHub CLI (https://cli.github.com), then gh auth login"
+    for passed, what, fix in (remote_check(root), ci_check(root), gh, exclude_check(root), plugins_check()):
+        print(f"ok {what}" if passed else f"missing {what}: {fix}")
 
 
 def digest(b):
@@ -228,7 +364,7 @@ def nudge(root):
 
 
 def main(argv):
-    cmds = {"init": init, "context": context, "nudge": nudge}
+    cmds = {"init": init, "doctor": doctor, "context": context, "nudge": nudge}
     if len(argv) != 2 or argv[1] not in cmds:
         sys.exit(f"usage: brain.py {{{'|'.join(cmds)}}}")
     cmds[argv[1]](Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()))

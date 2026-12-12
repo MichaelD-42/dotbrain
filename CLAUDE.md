@@ -1,3 +1,4 @@
+<!-- brain:setup e9bc9d3727ea -->
 ## Agent skills
 
 ### Issue tracker
@@ -11,6 +12,7 @@ The five default roles, kept as states of backlog lines and queue files rather t
 ### Domain docs
 
 Single-context. The glossary is `.brain/glossary.md` and decisions are in `.brain/decisions.md`, with no `GLOSSARY.md` or `docs/adr/`. See `docs/agents/domain.md`.
+<!-- brain:setup end -->
 
 ## Factory changes
 

@@ -1,5 +1,7 @@
+import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -101,6 +103,281 @@ class InitTest(BrainCase):
         self.assertTrue(text.startswith(".distill-*\nproposals/\nmine\n"))
         self.assertEqual(text.count(".distill-*"), 1)
         self.assertIn(".journal-nudge", text.splitlines())
+
+
+TEMPLATES = SCRIPT.parent.parent / "templates"
+MAPPING = ("docs/agents/issue-tracker.md", "docs/agents/triage-labels.md", "docs/agents/domain.md")
+
+
+def marked(body):
+    """A mapping file as setup writes it: the marker with the body's hash, then the body."""
+    return f"<!-- brain:setup {hashlib.sha256(body.encode()).hexdigest()[:12]} -->\n{body}"
+
+
+class MappingTest(BrainCase):
+    """init writes the tracker mapping from the plugin's template and refreshes only its own unedited copies."""
+
+    def template(self, rel):
+        return (TEMPLATES / rel).read_text(encoding="utf-8")
+
+    def snapshot(self):
+        return {
+            p.relative_to(self.root).as_posix(): p.read_bytes()
+            for p in self.root.rglob("*")
+            if p.is_file() and ".git" not in p.parts
+        }
+
+    def test_fresh_repo_gets_scaffold_and_mapping(self):
+        r = run(self.root, "init")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue((self.root / ".brain/glossary.md").is_file())
+        for rel in MAPPING:
+            self.assertEqual((self.root / rel).read_text(encoding="utf-8"), marked(self.template(rel)), rel)
+        claude = (self.root / "CLAUDE.md").read_text(encoding="utf-8")
+        body = self.template("agent-skills.md")
+        self.assertTrue(body.startswith("## Agent skills\n"))
+        self.assertEqual(claude, marked(body) + "<!-- brain:setup end -->\n")
+        self.assertNotIn("left", r.stdout)
+
+    def test_second_init_changes_no_file(self):
+        run(self.root, "init")
+        before = self.snapshot()
+        r = run(self.root, "init")
+        self.assertEqual(self.snapshot(), before)
+        self.assertNotIn("left", r.stdout)
+
+    def test_unedited_old_copies_are_refreshed(self):
+        # Old bodies that sort after and before the template: refreshing compares for difference, not order.
+        for old, block in (("# Old mapping\n", "## Agent skills\nold\n"), ("# A\n", "## Agent\n")):
+            with self.subTest(old=old):
+                self.write("docs/agents/domain.md", marked(old))
+                self.write("CLAUDE.md", "# Mine\n\n" + marked(block) + "<!-- brain:setup end -->\n\n## Mine too\n")
+                r = run(self.root, "init")
+                self.assertEqual(
+                    (self.root / "docs/agents/domain.md").read_text(encoding="utf-8"),
+                    marked(self.template("docs/agents/domain.md")),
+                )
+                self.assertEqual(
+                    (self.root / "CLAUDE.md").read_text(encoding="utf-8"),
+                    "# Mine\n\n"
+                    + marked(self.template("agent-skills.md"))
+                    + "<!-- brain:setup end -->\n\n## Mine too\n",
+                )
+                self.assertNotIn("left", r.stdout)
+
+    def test_current_copies_are_not_rewritten(self):
+        self.write("CLAUDE.md", "# Mine\nours\n")  # with init's blank line, the block's marker lands on line 3
+        run(self.root, "init")
+        paths = [self.root / rel for rel in (*MAPPING, "CLAUDE.md")]
+        for p in paths:
+            os.utime(p, (1_000_000_000, 1_000_000_000))
+        r = run(self.root, "init")
+        self.assertEqual([p.stat().st_mtime for p in paths], [1_000_000_000] * len(paths))
+        self.assertNotIn("left", r.stdout)
+
+    def test_block_without_its_end_is_left(self):
+        claude = marked(self.template("agent-skills.md"))
+        self.write("CLAUDE.md", claude)
+        r = run(self.root, "init")
+        self.assertEqual((self.root / "CLAUDE.md").read_text(encoding="utf-8"), claude)
+        self.assertIn("left CLAUDE.md: its ## Agent skills block was edited", r.stdout)
+
+    def test_edited_copies_are_listed_and_left(self):
+        file = marked("# Old mapping\n") + "a line the repo added\n"
+        claude = marked("## Agent skills\nold\n").replace("old\n", "changed\n") + "<!-- brain:setup end -->\n"
+        self.write("docs/agents/domain.md", file)
+        self.write("CLAUDE.md", claude)
+        r = run(self.root, "init")
+        self.assertEqual((self.root / "docs/agents/domain.md").read_text(encoding="utf-8"), file)
+        self.assertEqual((self.root / "CLAUDE.md").read_text(encoding="utf-8"), claude)
+        self.assertIn("left docs/agents/domain.md: edited", r.stdout)
+        self.assertIn("left CLAUDE.md: its ## Agent skills block was edited", r.stdout)
+
+    def test_unmarked_files_are_listed_and_left(self):
+        self.write("docs/agents/issue-tracker.md", "# Our tracker is Jira\n")
+        self.write("AGENTS.md", "## Agent skills\nours\n")
+        r = run(self.root, "init")
+        self.assertEqual(
+            (self.root / "docs/agents/issue-tracker.md").read_text(encoding="utf-8"), "# Our tracker is Jira\n"
+        )
+        self.assertEqual((self.root / "AGENTS.md").read_text(encoding="utf-8"), "## Agent skills\nours\n")
+        self.assertFalse((self.root / "CLAUDE.md").exists())
+        self.assertIn("left docs/agents/issue-tracker.md: no brain:setup marker", r.stdout)
+        self.assertIn("left AGENTS.md: its ## Agent skills block has no brain:setup marker", r.stdout)
+
+    def test_block_goes_to_agents_md_when_there_is_no_claude_md(self):
+        self.write("AGENTS.md", "# Agents\nmine")
+        run(self.root, "init")
+        self.assertFalse((self.root / "CLAUDE.md").exists())
+        self.assertEqual(
+            (self.root / "AGENTS.md").read_text(encoding="utf-8"),
+            "# Agents\nmine\n\n" + marked(self.template("agent-skills.md")) + "<!-- brain:setup end -->\n",
+        )
+
+    def test_dotbrains_own_mapping_is_marked_and_current(self):
+        repo = SCRIPT.parents[5]
+        for rel in (*MAPPING, "CLAUDE.md"):
+            self.write(rel, (repo / rel).read_text(encoding="utf-8"))
+        before = self.snapshot()
+        r = run(self.root, "init")
+        self.assertEqual({k: v for k, v in self.snapshot().items() if not k.startswith(".brain/")}, before)
+        self.assertNotIn("left", r.stdout)
+
+    def test_non_utf8_files_are_listed_and_left(self):
+        for rel in ("CLAUDE.md", "docs/agents/domain.md"):
+            (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / rel).write_bytes(b"# caf\xe9\n")
+        r = run(self.root, "init")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        for rel in ("CLAUDE.md", "docs/agents/domain.md"):
+            self.assertEqual((self.root / rel).read_bytes(), b"# caf\xe9\n", rel)
+            self.assertIn(f"left {rel}: not UTF-8, so the repo wrote it", r.stdout)
+
+    def test_writes_utf8_under_ascii_locale(self):
+        r = run(self.root, "init", **ASCII_LOCALE)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("…", (self.root / "docs/agents/domain.md").read_text(encoding="utf-8"))
+        self.assertEqual(run(self.root, "init", **ASCII_LOCALE).stdout.count("left"), 0)
+
+
+GIT_ID = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+
+
+class DoctorTest(BrainCase):
+    """doctor prints one ok or missing line per factory prerequisite and always exits 0."""
+
+    def setUp(self):
+        super().setUp()
+        self.home, self.bin = self.root / "home", self.root / "bin"
+        self.bin.mkdir()
+        self.repo = self.root / "repo"
+        self.repo.mkdir()
+        self.git("init", "-q")
+
+    def git(self, *args, cwd=None):
+        subprocess.run(
+            ["git", *args], cwd=cwd or self.repo, env={**os.environ, **GIT_ID}, check=True, capture_output=True
+        )
+
+    def settings(self, plugins):
+        p = self.home / ".claude/settings.json"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps({"enabledPlugins": plugins}), encoding="utf-8")
+
+    def ready(self):
+        """A repo that meets every prerequisite."""
+        self.git("init", "-q", "--bare", str(self.root / "origin.git"), cwd=self.root)
+        self.git("remote", "add", "origin", str(self.root / "origin.git"))
+        self.git("commit", "-q", "--allow-empty", "-m", "x")
+        self.git("push", "-q", "origin", "HEAD:main")
+        wf = self.repo / ".github/workflows/ci.yml"
+        wf.parent.mkdir(parents=True)
+        wf.write_text(
+            "jobs:\n  t:\n    steps:\n      - run: |\n          uv sync\n          uv run pytest -q\n", encoding="utf-8"
+        )
+        for name in ("gh", "gh.bat"):  # gh.bat: Windows finds commands by PATHEXT
+            (self.bin / name).write_text("", encoding="utf-8")
+            (self.bin / name).chmod(0o755)
+        self.settings({"mattpocock-skills@claude-plugins-official": True, "ponytail@ponytail": True})
+
+    def doctor(self, path=None, cwd=None, **env):
+        path = path or str(self.bin) + os.pathsep + os.environ["PATH"]
+        r = run(cwd or self.repo, "doctor", HOME=str(self.home), USERPROFILE=str(self.home), PATH=path, **env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.splitlines()
+
+    def test_all_ok(self):
+        self.ready()
+        out = self.doctor()
+        self.assertEqual(len(out), 5, out)
+        for line in out:
+            self.assertTrue(line.startswith("ok "), line)
+
+    def test_missing_origin(self):
+        out = self.doctor()
+        self.assertEqual(len(out), 5, out)
+        self.assertEqual(out[0], "missing origin remote: git remote add origin <url>")
+
+    def test_origin_without_main_ref(self):
+        self.git("remote", "add", "origin", str(self.root / "origin.git"))
+        self.assertEqual(
+            self.doctor()[0], "missing origin/main: git fetch origin (push main first if the remote is empty)"
+        )
+
+    def test_origin_main_ref_is_read_locally(self):
+        self.ready()
+        self.assertEqual(self.doctor()[0], "ok origin/main")
+        # No network call: a remote that does not exist still passes on the ref from the last fetch.
+        self.git("remote", "set-url", "origin", str(self.root / "gone.git"))
+        self.assertEqual(self.doctor()[0], "ok origin/main")
+
+    def test_ci_config_names_each_workflow(self):
+        self.ready()
+        self.assertEqual(self.doctor()[1], "ok CI config: .github/workflows/ci.yml")
+        # Whether a workflow runs tests is not judged.
+        (self.repo / ".github/workflows/lint.yml").write_text("jobs: {}\n", encoding="utf-8")
+        self.assertEqual(self.doctor()[1], "ok CI config: .github/workflows/ci.yml, .github/workflows/lint.yml")
+
+    def test_missing_ci_config(self):
+        self.ready()
+        shutil.rmtree(self.repo / ".github")
+        self.assertEqual(self.doctor()[1], "missing CI config: add a .github/workflows/*.yml that runs the test suite")
+
+    @unittest.skipIf(os.name == "nt", "PATH holding only git needs a symlink")
+    def test_missing_gh(self):
+        self.ready()
+        bare = self.root / "bare"
+        bare.mkdir()
+        (bare / "git").symlink_to(shutil.which("git"))
+        self.assertTrue(self.doctor(path=str(bare))[2].startswith("missing gh on PATH: "))
+
+    def test_adds_worktrees_to_exclude_once(self):
+        exclude = self.repo / ".git/info/exclude"
+        before = exclude.read_text(encoding="utf-8")
+        self.assertNotIn(".claude/worktrees/", before.splitlines())
+        self.assertEqual(self.doctor()[3], "ok .claude/worktrees/ in .git/info/exclude")
+        self.doctor()
+        self.assertEqual(exclude.read_text(encoding="utf-8"), before + ".claude/worktrees/\n")
+
+    def test_exclude_keeps_its_lines(self):
+        exclude = self.repo / ".git/info/exclude"
+        for old, new in (("foo", "foo\n.claude/worktrees/\n"), ("", ".claude/worktrees/\n")):
+            with self.subTest(old=old):
+                exclude.write_text(old, encoding="utf-8")
+                self.doctor()
+                self.assertEqual(exclude.read_text(encoding="utf-8"), new)
+        shutil.rmtree(self.repo / ".git/info")
+        self.assertEqual(self.doctor()[3], "ok .claude/worktrees/ in .git/info/exclude")
+        self.assertEqual(exclude.read_text(encoding="utf-8"), ".claude/worktrees/\n")
+
+    def test_unwritable_exclude_is_reported(self):
+        exclude = self.repo / ".git/info/exclude"
+        exclude.unlink()
+        exclude.mkdir()  # writing to a directory fails on every platform
+        self.assertEqual(
+            self.doctor()[3],
+            "missing .claude/worktrees/ in .git/info/exclude: add the line .claude/worktrees/ to .git/info/exclude",
+        )
+
+    def test_outside_a_git_repo(self):
+        plain = self.root / "plain"
+        plain.mkdir()
+        out = self.doctor(cwd=plain)
+        self.assertEqual(out[3], "missing .claude/worktrees/ in .git/info/exclude: run git init")
+
+    def test_only_true_enables_a_plugin(self):
+        for value in (1, "true"):
+            with self.subTest(value=value):
+                self.settings({"mattpocock-skills@claude-plugins-official": True, "ponytail@ponytail": value})
+                self.assertTrue(self.doctor()[4].startswith("missing ponytail enabled"))
+
+    def test_missing_plugins(self):
+        self.ready()
+        self.settings({"mattpocock-skills@claude-plugins-official": True, "ponytail@ponytail": False})
+        line = self.doctor()[4]
+        self.assertTrue(line.startswith("missing ponytail enabled in ~/.claude/settings.json: "), line)
+        (self.home / ".claude/settings.json").unlink()
+        self.assertIn("missing mattpocock-skills, ponytail enabled", self.doctor()[4])
 
 
 class ContextTest(BrainCase):

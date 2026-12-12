@@ -2,6 +2,7 @@
 
 <!-- What the project can do now, like a changelog: `- YYYY-MM-DD: capability`, newest at the top. Add a line when work ships, typically the backlog item it closes. -->
 
+- 2026-12-12: brain 0.8.9: `brain.py init` also writes the tracker mapping for Pocock's skills (`docs/agents/` and a marked `## Agent skills` block in CLAUDE.md, else AGENTS.md) from the plugin's templates, refreshes copies nobody edited, and lists the edited, unmarked or non-UTF-8 ones it leaves; `brain.py doctor` prints ok or missing for each factory prerequisite: origin remote and origin/main ref (read locally), each workflow file, gh, `.claude/worktrees/` in `.git/info/exclude` (added if missing), and the mattpocock-skills and ponytail plugins
 - 2026-12-12: `.brain/scripts/mutate.sh` mutation-tests the plugin's scripts with cosmic-ray in a throwaway copy of the tracked files (lines changed since origin/main, or `all`); it refuses an untracked or modified script and stops when the unmutated suite fails
 - 2026-12-12: CLAUDE.md asks for a short spec in `.brain/specs/` before a factory protocol change, and a loop run on the new version before the next one
 - 2026-12-12: The glossary defines the factory's seven working terms: Builder, Fix check, Note procedure, Orchestrator, Round, Stuck and Tunable

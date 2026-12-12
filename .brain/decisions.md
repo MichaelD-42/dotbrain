@@ -55,3 +55,12 @@ In the 0.8.3 runs six reviewers per pass cost 1.5 to 3 times as much as building
 
 ## 2026-12-12: Pocock's skills replace superpowers in refine and the factory
 superpowers is disabled on the user's machine, so its references in refine, the factory builder and the session guide only reached their fallbacks. Refine sends UI questions to `prototype`, builders plan inline, and the guide still sends plans and specs to `.brain/plans/` and `.brain/specs/` by instruction, as before. Lost: superpowers' Visual Companion and written plans; re-enabling it brings them back.
+
+## 2026-12-12: The factory is defined as an Open Factory Spec v0.1 blueprint, with our fields under x-brain
+A blueprint makes the loop readable, lets the orchestrator drive it, and gives repos a place for their own stages; OFS supplies the vocabulary and the benchmark idea. Round limits, report fields and push-to-trunk, which OFS cannot express, go under `x-brain`. See `.brain/specs/2026-12-12-factory-blueprint-design.md`. Lost: running on Warp Factories, and validation against OFS's JSON Schemas.
+
+## 2026-12-12: A repo's factory is an overlay on the plugin's default, with build, review, ship and stuck protected
+An overlay declares only added stages, replaced prompts and added workers, so a plugin update reaches every repo, and a check refuses any overlay that removes a protected stage. Lost: a repo copy anyone can read whole, which drifts from the plugin like the per-repo AGENTS.md rejected on 2026-11-28.
+
+## 2026-12-12: Factory progress shows in the brain plugin's own band, fed by a status file
+The orchestrator writes a machine-local status file at each stage change and the band polls it, so any session in the repo sees the item, stage and round; git refs are the fallback. Ponytail's band belongs to another project and measures a task's cost, not a queue. Lost: a band without a protocol change; phase 1 reads git only.

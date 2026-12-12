@@ -80,3 +80,6 @@ mutmut 3 switches a mutant on only when the function's module name matches the f
 ## 2026-12-12: Setup's first distill runs once per repo, guarded by its own marker rather than the hook's stamp
 
 The SessionStart hook stamps a 7-day run in any repo whose `.brain/` exists when the session opens, so a setup run guarded by that stamp would never read days 8 to 30 in the repos setup is for. Setup's run reads from 30 days back through `maybe_distill` and is skipped only when `.brain/.distill-setup` exists. Lost: proposals for days 1 to 7 can appear twice when both runs start on the same day.
+
+## 2026-12-12: Review sends only in-scope findings to the fix round, allows a second fix round on the fix's own lines, and resumes a stuck item at the fix check
+First passes returned six to eight Important robustness findings beyond the item, and one new finding on a fix round's lines sent each item to stuck (zunft 001, vogt 002 and 003). Reviewers tag `fix` or `follow-up` and keep the skill's severity; follow-ups become backlog lines at ship. Designed in zunft's blueprint spec and ported here first, because this loop builds the successors until cutover. Lost: review findings outside the item get fixed later, not now.

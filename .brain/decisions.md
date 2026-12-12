@@ -73,3 +73,6 @@ Codex reads files but never our hooks, and Pocock's own setup looks for the `## 
 
 ## 2026-12-12: The report-contract test waits for the blueprint's worker frontmatter instead of marking today's SKILL.md
 Item 001 stuck because SKILL.md's briefs mix indented prose with report lines, so a test cannot find them without a marker. The blueprint spec already moves report fields to `x-brain.report` frontmatter, so a marker added now would be thrown away; the test and the `ready` clause join the blueprint's first item, and the 001 branch is deleted. Lost: a contract guard on the factory until that item ships.
+
+## 2026-12-12: Mutation-test the scripts with cosmic-ray, not mutmut
+mutmut 3 switches a mutant on only when the function's module name matches the file path, but the tests import `distill` from `sys.path` and run `brain.py` and `factory_runs.py` as `__main__`, so mutmut stops before running any mutant. cosmic-ray mutates the file on disk and runs the suite as a command, so subprocesses see the mutant. Not in CI: a full run takes about an hour. Lost: mutmut's speed and its in-process trampolines.

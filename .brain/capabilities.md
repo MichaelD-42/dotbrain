@@ -2,6 +2,7 @@
 
 <!-- What the project can do now, like a changelog: `- YYYY-MM-DD: capability`, newest at the top. Add a line when work ships, typically the backlog item it closes. -->
 
+- 2026-12-12: `.brain/scripts/mutate.sh` mutation-tests the plugin's scripts with cosmic-ray in a throwaway copy of the tracked files (lines changed since origin/main, or `all`); it refuses an untracked or modified script and stops when the unmutated suite fails
 - 2026-12-12: CLAUDE.md asks for a short spec in `.brain/specs/` before a factory protocol change, and a loop run on the new version before the next one
 - 2026-12-12: The glossary defines the factory's seven working terms: Builder, Fix check, Note procedure, Orchestrator, Round, Stuck and Tunable
 - 2026-12-12: `docs/factory-loop.md` explains the loop in 390 words and links to the factory skill for the steps, reports and review protocol, so a factory change edits one file

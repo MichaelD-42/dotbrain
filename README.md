@@ -117,6 +117,7 @@ Bug reports and pull requests are welcome; open an issue first for anything larg
 ```bash
 uv run pytest                                     # the plugin's tests and the evals' own tests
 ruff format                                       # CI checks the Python formatting
+.brain/scripts/mutate.sh                          # mutation testing of lines changed since origin/main, in a throwaway copy; not in CI
 claude --plugin-dir plugins/brain                 # a session running your working copy
 ```
 

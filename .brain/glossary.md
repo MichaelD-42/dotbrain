@@ -17,6 +17,9 @@ The autonomous build mode started as `/loop /brain:factory`. Inner loop: Queue >
 ## Fix check
 The second review pass, after the builder answers first-pass Critical or Important findings. The reviewers that raised them, then ponytail, review only the fix against those findings; a Critical or Important finding left sends the item to stuck.
 
+## Init
+`brain.py init`, the scaffold step of setup: it creates the `.brain/` files and directories that are missing and never overwrites one that exists.
+
 ## Note procedure
 How the factory puts a queue, backlog or journal change that carries no code onto `main`: a fresh subagent in its own worktree makes exactly the named edits, commits them by name and pushes.
 
@@ -29,8 +32,14 @@ The `.brain/queue/` directory: refined items, one file each, that the factory bu
 ## Round
 One pass of an item's loop by the builder, ending in a round report: Plan > Build > Validate for a feature, Reproduce > Fix > Retest for a defect. A round makes progress when the suite passes more tests or the failing cause changes.
 
+## Setup
+`/brain:setup`, which the user starts to prepare a repo for dotbrain, whether new, adopting or behind the current conventions. It runs init and the steps that need the user's agreement, and running it again changes only what is missing or out of date.
+
 ## Stuck
 The factory's exit for an item it cannot finish: three rounds without progress, a fix check that still finds Critical or Important issues, a reviewer that fails twice, or `needs-approval`. The queue file is deleted, and a backlog line names the why and the kept branch.
+
+## Tracker mapping
+The `docs/agents/` files and the `## Agent skills` block that tell Pocock's skills the repo's issue tracker is `.brain/`: backlog lines and queue files, triage roles as their states, single-context domain docs. Setup writes it from one template in the plugin.
 
 ## Tunable
 A line in a queue item naming a number the builder may set inside an agreed range, against a stated bar. A value outside the range, or any other change to what the item states, needs the user's approval.

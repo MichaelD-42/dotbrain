@@ -67,3 +67,6 @@ The orchestrator writes a machine-local status file at each stage change and the
 
 ## 2026-12-12: The run on the new factory version is the next factory loop, and Factory changes is its own CLAUDE.md section
 The person ruled that "a loop run on the new version" means the next factory loop after the change ships, not a separate test run, and that the rule sits under its own `##` heading because it is a process rule, not a pointer to an agent skill. Lost: a dedicated trial run before the next loop picks up queued work.
+
+## 2026-12-12: Setup writes the tracker mapping as marked files from a plugin template, not through the SessionStart hook
+Codex reads files but never our hooks, and Pocock's own setup looks for the `## Agent skills` block, so injecting the mapping would leave both blind. A hash marker lets a rerun refresh unedited copies and leave edited ones for the user, which ends the drift between repos. Lost: a repo without copies of the convention, which the 2026-11-28 plugin decision preferred.

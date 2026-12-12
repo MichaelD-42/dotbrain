@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Project brain. `init` scaffolds .brain/ and the tracker mapping; `doctor` checks the factory's prerequisites;
-`context` prints the SessionStart digest; `nudge` is the Stop hook.
+`distill` starts setup's first distill run; `context` prints the SessionStart digest; `nudge` is the Stop hook.
 
 Both hooks are silent without .brain/.
 """
@@ -12,6 +12,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -213,9 +214,9 @@ def doctor(root):
 
 def digest(b):
     sections = []
-    status = lines(b / ".distill-status")
-    if status and status[0].startswith("error"):
-        sections.append(("Last distill run failed (see .brain/.distill-log)", [status[0]]))
+    status = next(iter(lines(b / ".distill-status")), "")
+    if status.startswith(("error", "stamp-error")):
+        sections.append(("Last distill run failed (see .brain/.distill-log)", [status]))
     pending = []
     for p in sorted((b / "proposals").glob("*.md")) if (b / "proposals").is_dir() else []:
         n = len(headings(p, "### "))
@@ -301,35 +302,124 @@ def context(root):
     if source != "compact" and (msg := banner(open_backlog(b))):
         out["systemMessage"] = msg
     print(json.dumps(out))
-    maybe_distill(b)
-
-
-def maybe_distill(b):
-    """Start distill.py in the background when the weekly stamp is missing or stale."""
-    if os.environ.get("BRAIN_DISTILL_CHILD"):  # the job's own nested claude -p fires this hook too
-        return
-    stamp, now = b / ".distill-stamp", datetime.now(timezone.utc)
-    # "<last attempt>", plus "\n<resume from>" after a failed run (see record() in distill.py)
     try:
-        last, *resume = stamp.read_text().split()
-        last = datetime.fromisoformat(last)
-    except (OSError, ValueError):
-        last, resume = None, []
-    if last and now - last < DISTILL_EVERY:
-        return
+        maybe_distill(b)
+    except Exception:  # no distill error may fail the session; the digest shows the ones it records
+        pass
+
+
+def utc(s):
+    """A stamp or --since time as an aware UTC datetime; a bare one is UTC, as the transcripts are."""
+    t = datetime.fromisoformat(s.strip())
+    return (t if t.tzinfo else t.replace(tzinfo=timezone.utc)).astimezone(timezone.utc)
+
+
+def read_stamp(path):
+    """The distill stamp, "<last attempt>" then "<resume from>" lines, as UTC times; an unreadable line counts as absent."""
+    try:
+        text = lines(path)
+    except ValueError:  # not UTF-8: as if missing, so a run starts and rewrites it; an OSError goes to the caller
+        return None, []
+    times = []
+    for s in text:
+        try:
+            times.append(utc(s))
+        except ValueError:
+            times.append(None)
+    last, *resume = times or [None]
+    return last, [t for t in resume if t]
+
+
+def write_stamp(path, text):
+    """Replace the stamp whole, so a failed write leaves the old one; a temp file of its own, as two writers can race."""
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".")
+    os.close(fd)
+    try:
+        # surrogateescape: old bytes back exactly
+        Path(tmp).write_text(text, encoding="utf-8", errors="surrogateescape")
+        os.replace(tmp, path)
+    except OSError:
+        os.unlink(tmp)
+        raise
+
+
+def distill_status(b, status, msg):
+    """The one line the digest reads about the last distill run."""
+    line = " ".join(f"{status} {datetime.now():%Y-%m-%d %H:%M} {msg}".split())[:300]
+    # Encoded before the file opens, so no message can leave it truncated; backslashreplace: a non-UTF-8 path.
+    (b / ".distill-status").write_bytes((line + "\n").encode("utf-8", "backslashreplace"))
+
+
+def stamp_error(b, msg):
+    """Say in the digest that the stamp or the run's start failed; an unwritable .brain/ is not raised.
+
+    Its own status word, so record() never takes it for a failed run.
+    """
+    try:
+        distill_status(b, "stamp-error", msg)
+    except OSError:
+        pass  # .brain/ itself is unwritable: nowhere left to say it
+
+
+def maybe_distill(b, since=None):
+    """Start distill.py in the background when the weekly stamp is missing or stale, or always when `since` is given.
+
+    Return the start the run reads from, or None when no run started.
+    """
+    if os.environ.get("BRAIN_DISTILL_CHILD"):  # the job's own nested claude -p fires this hook too
+        return None
+    stamp, now = b / ".distill-stamp", datetime.now(timezone.utc)
+    try:
+        last, resume = read_stamp(stamp)  # see record() in distill.py
+    except OSError as e:
+        return stamp_error(b, f"cannot read .brain/.distill-stamp: {e}")
+    if not since and last and now - last < DISTILL_EVERY:
+        return None
+    owed = [s for s in (since, *resume) if s]
+    start = min(owed) if owed else last or now - DISTILL_EVERY
+    # Before Popen, so a fast-failing child's record() never gets overwritten; a successful run drops the second line.
     # shortcut: two sessions starting in the same second can both start a run; harmless, proposals files never clobber.
-    stamp.write_text(now.isoformat() + "\n")
-    since = resume[0] if resume else (last or now - DISTILL_EVERY).isoformat()
-    with open(b / ".distill-log", "a") as log:
-        subprocess.Popen(
-            [sys.executable, str(Path(__file__).with_name("distill.py")), "--since", since],
-            cwd=b.parent,
-            stdin=subprocess.DEVNULL,
-            stdout=log,
-            stderr=log,
-            env={**os.environ, "CLAUDE_PROJECT_DIR": str(b.parent)},
-            start_new_session=True,  # outlive the hook, which the harness waits on
+    try:
+        before = stamp.read_bytes() if stamp.is_file() else None
+        write_stamp(stamp, f"{now.isoformat()}\n{start.isoformat()}\n")
+    except OSError as e:  # start nothing rather than fail the hook, and say why in the digest
+        return stamp_error(b, f"cannot write .brain/.distill-stamp: {e}")
+    try:
+        with open(b / ".distill-log", "a") as log:
+            subprocess.Popen(
+                [sys.executable, str(Path(__file__).with_name("distill.py")), "--since", start.isoformat()],
+                cwd=b.parent,
+                stdin=subprocess.DEVNULL,
+                stdout=log,
+                stderr=log,
+                env={**os.environ, "CLAUDE_PROJECT_DIR": str(b.parent)},
+                start_new_session=True,  # outlive the hook, which the harness waits on
+            )
+    except OSError as e:  # nothing started, so nothing was attempted
+        stamp_error(b, f"cannot start distill: {e}")
+        if before is None:
+            stamp.unlink()
+        else:
+            write_stamp(stamp, before.decode("utf-8", "surrogateescape"))
+        raise
+    return start
+
+
+def distill(root):
+    """Setup's first distill: once per repo, 30 days back, even when the hook's weekly stamp is fresh."""
+    marker = root / ".brain/.distill-setup"
+    if marker.exists():
+        return print("distill not started: .brain/.distill-setup shows setup started one before")
+    start = maybe_distill(root / ".brain", datetime.now(timezone.utc) - timedelta(days=30))
+    if not start:
+        why = (
+            "this is distill's own nested session"
+            if os.environ.get("BRAIN_DISTILL_CHILD")
+            else next(iter(lines(root / ".brain/.distill-status")), "nothing recorded why")
         )
+        return print(f"distill not started: {why}")
+    marker.write_text(start.isoformat() + "\n")
+    print(f"distill started, reading from {start.isoformat()}")
 
 
 NUDGE = (
@@ -364,7 +454,7 @@ def nudge(root):
 
 
 def main(argv):
-    cmds = {"init": init, "doctor": doctor, "context": context, "nudge": nudge}
+    cmds = {"init": init, "doctor": doctor, "distill": distill, "context": context, "nudge": nudge}
     if len(argv) != 2 or argv[1] not in cmds:
         sys.exit(f"usage: brain.py {{{'|'.join(cmds)}}}")
     cmds[argv[1]](Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()))

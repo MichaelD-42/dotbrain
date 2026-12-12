@@ -2,6 +2,7 @@
 
 <!-- `- [ ] item`, newest at the top. Delete an item once it's done or dropped; git history keeps it, and shipped work goes to capabilities.md. -->
 
+- [ ] `brain.py init` crashes with UnicodeEncodeError on `print(f"brain ready at {b}")` under a repo path that is not valid UTF-8 (found by 009-setup-skill)
 - [ ] The `docs/agents/domain.md` template that init writes (shipped in 008, brain 0.8.9) quotes a dotbrain-only decision ("2026-12-05: The factory ships to trunk…") as its example, so every repo set up gets it; replace it with a neutral example (found by 009-setup-skill)
 - [ ] A band above the prompt shows the factory's queue progress (stuck: the fix check kept "current item" Important — with git only, a kept stuck branch that is queued again is named as current while another item is built or while the factory is idle; decide whether the item names only a branch a worktree has checked out, or states this as a phase-1 limit until the status file; branch factory/007-factory-band)
 - [ ] A fix check that finds only new problems on the fix's own lines gets one more fix round (stuck: the second fix check found a mixed fix check — an earlier Important finding repeated at Minor plus a new Important one — takes the Otherwise branch, sends only the new findings and can ship the earlier one unfixed; the item sends only Critical or Important repeats to stuck while its spec sends any unfixed repeat, so the item and spec must be reconciled before it is built; branch factory/000-second-fix-check)

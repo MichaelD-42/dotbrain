@@ -20,7 +20,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from brain import headings, lines  # noqa: E402
+from brain import distill_status, headings, lines, read_stamp, stamp_error, utc, write_stamp  # noqa: E402
 
 REPLY_TAIL = 1200  # corrections answer the end of a reply, rarely the start
 # shortcut: a busier week than this keeps only the most recent exchanges; chunk if that starts to bite.
@@ -72,6 +72,9 @@ An empty result is normal for both jobs. Return only a JSON array, no prose: \
 
 {exchanges}
 """
+
+
+STARTED = datetime.now(timezone.utc)  # before any transcript is read
 
 
 def parse_ts(s):
@@ -221,6 +224,7 @@ def parse_args():
     ap.add_argument("--days", type=int, default=7)
     ap.add_argument(
         "--since",
+        type=utc,
         help="ISO timestamp; overrides --days (the SessionStart hook passes the last stamp)",
     )
     ap.add_argument("--model", default="sonnet")
@@ -237,9 +241,7 @@ def main(a):
     root = Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()).resolve()
     if not (root / ".brain").is_dir():
         sys.exit(f"no .brain/ in {root}")
-    since = datetime.fromisoformat(a.since) if a.since else datetime.now(timezone.utc) - timedelta(days=a.days)
-    if since.tzinfo is None:  # a bare date typed by hand; transcripts are in UTC
-        since = since.replace(tzinfo=timezone.utc)
+    since = a.since or datetime.now(timezone.utc) - timedelta(days=a.days)
     xs = list(exchanges(a.projects, root, since))
     # No new prompts still leaves the consistency check worth running.
     block, dropped = render_exchanges(xs) if xs else (f"(no new prompts since {since:%Y-%m-%d %H:%M})", 0)
@@ -272,22 +274,42 @@ def main(a):
 def record(a, status, msg):
     """One status line the digest reads, so a failing background run doesn't go unnoticed.
 
-    A dry run records nothing. A failed run puts the stamp back to its --since, so the next
+    The stamp is "<last attempt>", plus "\\n<resume from>" while a run owes prompts from that start.
+    A dry run records nothing. A failed run puts the attempt back to its --since, so the next
     session start retries from there instead of skipping the failed week's prompts. A second
     failure in a row keeps the stamp's attempt time, so a failure that repeats waits a week
-    instead of rerunning at every session start; either way the stamp's second line keeps
-    --since, so the next run resumes there.
+    instead of rerunning at every session start; either way the second line keeps the earliest
+    owed start, --since or an older one, so the next run resumes there. A successful run drops
+    the owed starts it covered, those from its --since to when it began (STARTED); when another run
+    wrote the stamp after this one began, it moves them to STARTED instead, since that run still owes
+    the prompts after it. A stamp it cannot read or write turns the status line into a stamp-error naming it.
     """
     brain = Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()) / ".brain"
     if a.dry_run or not brain.is_dir():
         return
     failed_before = next(iter(lines(brain / ".distill-status")), "").startswith("error")
-    line = " ".join(f"{status} {datetime.now():%Y-%m-%d %H:%M} {msg}".split())[:300]
-    (brain / ".distill-status").write_text(line + "\n", encoding="utf-8")
-    if status == "error" and a.since:
-        stamp = brain / ".distill-stamp"
-        retry = next(iter(lines(stamp)), a.since) if failed_before else a.since
-        stamp.write_text(f"{retry}\n{a.since}\n")
+    distill_status(brain, status, msg)
+    stamp = brain / ".distill-stamp"
+    try:
+        last, owed = read_stamp(stamp)
+    except OSError as e:
+        return stamp_error(brain, f"cannot read .brain/.distill-stamp: {e}")
+    if not a.since or not (stamp.exists() or status.startswith("error")):
+        return
+    if status.startswith("error"):
+        retry = (last or a.since) if failed_before else a.since
+        owed.append(a.since)
+    else:
+        # This run read from --since to when it began. An owed start inside that is done, unless another run
+        # wrote the stamp after this one began: that run still owes the prompts after this run's start.
+        later = stamp.stat().st_mtime > STARTED.timestamp()
+        done = [t for t in owed if a.since <= t <= STARTED]
+        owed = [t for t in owed if t not in done] + ([STARTED] if done and later else [])
+        retry = last or STARTED  # an unreadable attempt line would start a run at every session start
+    try:
+        write_stamp(stamp, f"{retry.isoformat()}\n" + (f"{min(owed).isoformat()}\n" if owed else ""))
+    except OSError as e:
+        stamp_error(brain, f"cannot write .brain/.distill-stamp: {e}")
 
 
 if __name__ == "__main__":

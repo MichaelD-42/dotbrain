@@ -63,7 +63,7 @@ Changes load on the next restart.
 
 ## Usage
 
-In a repository, ask Claude to set up `.brain/` (the brain skill runs `brain.py init`). It creates:
+In a repository, run `/brain:setup`. It scaffolds `.brain/` (`brain.py init`), offers a short interview that records the project's terms, decisions and quality bars, writes the tracker mapping for Pocock's skills, fits `principles.md` to the repo with your approval, checks the factory's prerequisites (`brain.py doctor`), starts a first distill over the last 30 days, and commits what it wrote. Rerun it any time: it changes only what is missing or out of date. The scaffold creates:
 
 | Path | Holds |
 |---|---|

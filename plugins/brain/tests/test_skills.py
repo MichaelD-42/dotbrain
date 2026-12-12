@@ -24,12 +24,13 @@ class SkillsTest(unittest.TestCase):
 
     def test_frontmatter(self):
         found = {p.parent.name: frontmatter(p) for p in SKILLS.glob("*/SKILL.md")}
-        self.assertEqual(set(found), {"brain", "refine", "factory"})
+        self.assertEqual(set(found), {"brain", "refine", "factory", "setup"})
         for name, meta in found.items():
             self.assertEqual(meta.get("name"), name)
             self.assertTrue(meta.get("description"), name)
-        # The user starts refine; the model must not run it on its own.
-        self.assertEqual(found["refine"].get("disable-model-invocation"), "true")
+        # The user starts refine and setup; the model must not run them on its own.
+        for name in ("refine", "setup"):
+            self.assertEqual(found[name].get("disable-model-invocation"), "true", name)
         # /loop re-invokes its prompt through the Skill tool, which refuses a skill with this flag.
         self.assertNotIn("disable-model-invocation", found["factory"])
 

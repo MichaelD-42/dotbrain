@@ -4,7 +4,7 @@
 
 A Claude Code plugin that gives each repository a durable memory in `.brain/`, so a fresh session starts out knowing what earlier sessions decided, learned and deferred.
 
-Claude Code sessions start blank. What one session learned about a repo (why a design was chosen, which approach failed, what was put off) is lost unless someone writes it down where the next session will look. `brain` keeps that knowledge in plain Markdown under `.brain/`, committed with the code: glossary, journal, backlog, capabilities, decisions, principles, rubrics, evals and superpowers plans. At session start it injects a short digest of it. Once a week it reads your recent sessions in that repo, drafts additions from the corrections you made, and flags entries that contradict each other. You review every proposal before anything is written.
+Claude Code sessions start blank. What one session learned about a repo (why a design was chosen, which approach failed, what was put off) is lost unless someone writes it down where the next session will look. `brain` keeps that knowledge in plain Markdown under `.brain/`, committed with the code: glossary, journal, backlog, capabilities, decisions, principles, rubrics, evals, plans and specs. At session start it injects a short digest of it. Once a week it reads your recent sessions in that repo, drafts additions from the corrections you made, and flags entries that contradict each other. You review every proposal before anything is written.
 
 A session in this repo starts with a digest like this, trimmed:
 
@@ -73,7 +73,7 @@ In a repository, ask Claude to set up `.brain/` (the brain skill runs `brain.py 
 | `principles.md` | the repo's engineering standard, twelve rules adapted from Uncle Bob's [ub-mode](https://github.com/unclebob/ub-mode), headings shown in every digest; edit it to fit the repo |
 | `decisions.md` | choices that would otherwise be relitigated, a heading and at most ~80 words: why and what lost; a replaced decision is deleted, git keeps it |
 | `journal/YYYY-MM-DD.md` | what happened, what was learned, what's next |
-| `plans/`, `specs/` | superpowers plans and specs, instead of `docs/superpowers/` |
+| `plans/`, `specs/` | plans and specs |
 | `rubrics/` | the project's quality bar per kind of output, one checkable criterion per line |
 | `queue/` | items agreed in `/brain:refine`, one file each, that `/brain:factory` builds and ships in name order |
 | `evals/` | rerunnable checks of output quality or agent behaviour, each with a `README.md` |

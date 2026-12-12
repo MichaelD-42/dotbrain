@@ -75,8 +75,8 @@ Skills: your skill listing names every skill you can invoke. Invoke each one thi
 Later messages from the orchestrator are one of:
 
 - "round": one round of the loop for the item's kind.
-  feature: Plan -> Build -> Validate. Plan with superpowers:writing-plans if it is listed, or inline for a small item. For the build, invoke mattpocock-skills:tdd, or superpowers:test-driven-development if that one is not listed.
-  defect: Reproduce -> Fix -> Retest. Reproduce means a test that fails because of the defect. Invoke mattpocock-skills:diagnosing-bugs, or superpowers:systematic-debugging if that one is not listed.
+  feature: Plan -> Build -> Validate. Plan inline. For the build, invoke mattpocock-skills:tdd.
+  defect: Reproduce -> Fix -> Retest. Reproduce means a test that fails because of the defect. Invoke mattpocock-skills:diagnosing-bugs.
   Then run the item's done-when check, the whole suite, and mutation testing on the files you changed. Report:
   status: pass | fail | needs-approval
   check: <done-when result, one line>

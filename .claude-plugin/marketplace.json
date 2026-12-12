@@ -10,7 +10,7 @@
     {
       "name": "brain",
       "source": "./plugins/brain",
-      "description": "Keeps glossary, journal, backlog, capabilities, decisions, principles, rubrics, evals and superpowers plans in .brain/; injects a digest at session start and drafts additions from your corrections.",
+      "description": "Keeps glossary, journal, backlog, capabilities, decisions, principles, rubrics, evals, plans and specs in .brain/; injects a digest at session start and drafts additions from your corrections.",
       "category": "productivity"
     }
   ]

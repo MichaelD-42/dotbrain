@@ -30,8 +30,7 @@ journal/YYYY-MM-DD.md, queue/, plans/, specs/, scripts/, rubrics/, evals/.
 and run any `.brain/evals/` suite that covers what you changed.
 - Before asking about a term, a past choice or earlier work, search it: `rg --hidden <pattern> .brain` \
 or Grep with path `.brain`. Plain `rg` skips hidden directories.
-- Save superpowers plans to `.brain/plans/` and specs to `.brain/specs/`; this overrides the \
-docs/superpowers default.
+- Save plans to `.brain/plans/` and specs to `.brain/specs/`.
 - Use the brain skill before writing to `.brain/`.
 - `.brain/queue/` holds refined items for the factory; only the refine skill writes them.
 - If other sessions work in this repo and you can see them, say which files or branch you are taking \

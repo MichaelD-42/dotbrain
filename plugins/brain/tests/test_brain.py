@@ -141,6 +141,10 @@ class ContextTest(BrainCase):
         for s in ("done one", "ancient"):
             self.assertNotIn(s, ctx)
 
+    def test_guide_sends_plans_and_specs_to_brain(self):
+        run(self.root, "init")
+        self.assertIn("\n- Save plans to `.brain/plans/` and specs to `.brain/specs/`.\n", self.context())
+
     def test_digest_lists_principles(self):
         run(self.root, "init")
         self.write(".brain/backlog.md", "- [ ] open one\n")

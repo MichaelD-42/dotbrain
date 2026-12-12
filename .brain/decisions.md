@@ -64,3 +64,6 @@ An overlay declares only added stages, replaced prompts and added workers, so a 
 
 ## 2026-12-12: Factory progress shows in the brain plugin's own band, fed by a status file
 The orchestrator writes a machine-local status file at each stage change and the band polls it, so any session in the repo sees the item, stage and round; git refs are the fallback. Ponytail's band belongs to another project and measures a task's cost, not a queue. Lost: a band without a protocol change; phase 1 reads git only.
+
+## 2026-12-12: The run on the new factory version is the next factory loop, and Factory changes is its own CLAUDE.md section
+The person ruled that "a loop run on the new version" means the next factory loop after the change ships, not a separate test run, and that the rule sits under its own `##` heading because it is a process rule, not a pointer to an agent skill. Lost: a dedicated trial run before the next loop picks up queued work.

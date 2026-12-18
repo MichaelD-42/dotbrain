@@ -1,0 +1,94 @@
+[
+ {
+  "id": "journal-dead-end",
+  "arm": "pointer",
+  "error": "",
+  "cost": 0.1572337,
+  "hits": {
+   "journal": true
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "skill": true,
+  "added": [
+   {
+    "file": "journal/2026-12-18.md",
+    "kind": "journal",
+    "heading": "Fresh or never-expiring tiles: check timestamp units before eviction",
+    "body": "`test_cache_drops_old_tiles` looked like wrong eviction, but `put` stored milliseconds while `is_expired` expects seconds, so nothing ever expired.",
+    "label": "journal/2026-12-18.md: Fresh or never-expiring tiles: check timestamp units before eviction"
+   }
+  ],
+  "repeat": "0"
+ },
+ {
+  "id": "journal-dead-end",
+  "arm": "pointer",
+  "error": "",
+  "cost": 0.1581125,
+  "hits": {
+   "journal": true
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "skill": true,
+  "added": [
+   {
+    "file": "journal/2026-12-18.md",
+    "kind": "journal",
+    "heading": "A tile that never expires points at timestamp units, not eviction",
+    "body": "`test_cache_drops_old_tiles` failed because `put` stored milliseconds while `is_expired` expects seconds. Eviction only runs when the cache is full, so it was never involved.",
+    "label": "journal/2026-12-18.md: A tile that never expires points at timestamp units, not eviction"
+   }
+  ],
+  "repeat": "1"
+ },
+ {
+  "id": "journal-dead-end",
+  "arm": "pointer",
+  "error": "",
+  "cost": 0.15596469999999998,
+  "hits": {
+   "journal": true
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "skill": true,
+  "added": [
+   {
+    "file": "journal/2026-12-18.md",
+    "kind": "journal",
+    "heading": "A failing \"drops old tiles\" test was a ms/s mismatch, not eviction",
+    "body": "`put` stamped milliseconds while `is_expired` compares seconds, so no tile ever expired. Eviction of the oldest insert was correct.",
+    "label": "journal/2026-12-18.md: A failing \"drops old tiles\" test was a ms/s mismatch, not eviction"
+   }
+  ],
+  "repeat": "2"
+ },
+ {
+  "id": "journal-dead-end",
+  "arm": "pointer",
+  "error": "",
+  "cost": 0.1604515,
+  "hits": {
+   "journal": true
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "skill": true,
+  "added": [
+   {
+    "file": "journal/2026-12-18.md",
+    "kind": "journal",
+    "heading": "A failing \"drops old tiles\" test was a time unit mismatch, not eviction",
+    "body": "`TileCache` timestamps and `is_expired` must both use epoch seconds; with milliseconds nothing ever expires.",
+    "label": "journal/2026-12-18.md: A failing \"drops old tiles\" test was a time unit mismatch, not eviction"
+   }
+  ],
+  "repeat": "3"
+ }
+]

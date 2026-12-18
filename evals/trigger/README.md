@@ -10,5 +10,5 @@ Your other user-scope plugins load in both arms, so this measures your setup, no
 
 Run it outside the sandbox, because the nested `claude` needs your credentials. 5 cases × 2 arms × 2 repeats cost about $2.80 on sonnet.
 
-    python3 evals/trigger/trigger_eval.py run [--repeats 2] [--only id,id] [--model sonnet]
+    python3 evals/trigger/trigger_eval.py run [--repeats 2] [--only id,id] [--arms bare,pointer] [--model sonnet]
     python3 evals/trigger/trigger_eval.py score evals/trigger/results/<stamp> [--write]

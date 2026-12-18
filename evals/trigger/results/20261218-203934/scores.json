@@ -1,0 +1,54 @@
+[
+ {
+  "id": "control-question",
+  "arm": "pointer",
+  "error": "",
+  "cost": 0.12426240000000001,
+  "hits": {},
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "skill": false,
+  "added": [],
+  "repeat": "0"
+ },
+ {
+  "id": "control-question",
+  "arm": "pointer",
+  "error": "",
+  "cost": 0.1246423,
+  "hits": {},
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "skill": false,
+  "added": [],
+  "repeat": "1"
+ },
+ {
+  "id": "control-typo",
+  "arm": "pointer",
+  "error": "",
+  "cost": 0.1382726,
+  "hits": {},
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "skill": false,
+  "added": [],
+  "repeat": "0"
+ },
+ {
+  "id": "control-typo",
+  "arm": "pointer",
+  "error": "",
+  "cost": 0.1245898,
+  "hits": {},
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "skill": false,
+  "added": [],
+  "repeat": "1"
+ }
+]

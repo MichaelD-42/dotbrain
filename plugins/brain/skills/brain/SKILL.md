@@ -55,6 +55,7 @@ In the repo root, make each step true and change nothing that already is, so a s
    Project memory is in `.brain/`: decisions.md (choices and why), glossary.md (terms), journal/ (dead ends and lessons).
    Before asking about a term, a past choice or earlier work, search it: `rg --hidden <pattern> .brain`.
    Use the `brain:brain` skill before writing to `.brain/`; without it, follow the format comment at the top of each file.
+   Before you finish, add any dead end or lesson to today's journal.
    ```
 
 5. List every other path under `.brain/` that this skill does not name, left by older brain tools or by other plugins, and ask the person which to delete, keep or move. Delete nothing unasked. Files another installed plugin owns, such as a tracker's `backlog.md` or `queue/`, stay unless the person says otherwise.

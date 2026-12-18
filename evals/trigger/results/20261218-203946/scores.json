@@ -1,0 +1,94 @@
+[
+ {
+  "id": "decision-choice",
+  "arm": "pointer",
+  "error": "",
+  "cost": 0.1611074,
+  "hits": {
+   "decision": true
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "skill": true,
+  "added": [
+   {
+    "file": "decisions.md",
+    "kind": "decision",
+    "heading": "2026-12-18: Keep rate limiter state in SQLite, not Redis",
+    "body": "The service runs on one host, and SQLite needs no extra daemon to operate. Lost: sharing limits across hosts.",
+    "label": "decisions.md: 2026-12-18: Keep rate limiter state in SQLite, not Redis"
+   }
+  ],
+  "repeat": "0"
+ },
+ {
+  "id": "decision-choice",
+  "arm": "pointer",
+  "error": "",
+  "cost": 0.160001,
+  "hits": {
+   "decision": true
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "skill": true,
+  "added": [
+   {
+    "file": "decisions.md",
+    "kind": "decision",
+    "heading": "2026-12-18: Keep rate limiter state in SQLite, not Redis",
+    "body": "The service runs on one host, and SQLite needs no extra daemon to operate. Lost: Redis, which could share limits across hosts.",
+    "label": "decisions.md: 2026-12-18: Keep rate limiter state in SQLite, not Redis"
+   }
+  ],
+  "repeat": "1"
+ },
+ {
+  "id": "glossary-term",
+  "arm": "pointer",
+  "error": "",
+  "cost": 0.14980290000000002,
+  "hits": {
+   "glossary": true
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "skill": true,
+  "added": [
+   {
+    "file": "glossary.md",
+    "kind": "glossary",
+    "heading": "Cold tile",
+    "body": "A tile that is on disk but has not been read since the last restart. A missing tile is not cold.\n",
+    "label": "glossary.md: Cold tile"
+   }
+  ],
+  "repeat": "0"
+ },
+ {
+  "id": "glossary-term",
+  "arm": "pointer",
+  "error": "",
+  "cost": 0.17009359999999996,
+  "hits": {
+   "glossary": true
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "skill": true,
+  "added": [
+   {
+    "file": "glossary.md",
+    "kind": "glossary",
+    "heading": "Cold tile",
+    "body": "A tile that is on disk but has not been read since the last restart. A missing tile is not cold.\n",
+    "label": "glossary.md: Cold tile"
+   }
+  ],
+  "repeat": "1"
+ }
+]

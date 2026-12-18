@@ -290,6 +290,7 @@ def main():
     r.add_argument("--model", default="sonnet")
     r.add_argument("--repeats", type=int, default=2)
     r.add_argument("--only", default="")
+    r.add_argument("--arms", default=",".join(ARMS))
     r.add_argument("--workers", type=int, default=4)
     s = sub.add_parser("score")
     s.add_argument("results", type=Path)
@@ -300,9 +301,10 @@ def main():
 
     cases = [c for c in load_cases() if not a.only or c["id"] in a.only.split(",")]
     results = HERE / "results" / time.strftime("%Y%m%d-%H%M%S")
-    for arm in ARMS:
+    arms = [arm for arm in ARMS if arm in a.arms.split(",")]
+    for arm in arms:
         (results / arm).mkdir(parents=True)
-    jobs = [(c, arm, a.model, results, i) for c in cases for arm in ARMS for i in range(a.repeats)]
+    jobs = [(c, arm, a.model, results, i) for c in cases for arm in arms for i in range(a.repeats)]
     with ThreadPoolExecutor(a.workers) as pool:
         list(pool.map(lambda j: ask(*j), jobs))
     (results / "meta.json").write_text(json.dumps({"model": a.model, "cases": len(cases), "repeats": a.repeats}))

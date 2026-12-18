@@ -1,52 +1,60 @@
 ---
 name: brain
-description: Use when writing to a repo's .brain/ (journaling work, adding a glossary term, backlog item, capability, principle or decision) or when setting up .brain/ in a repo that lacks one
-allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/brain.py *)
+description: Use before writing to a repo's .brain/ (a decision, a glossary term, a journal entry), when a choice is made that someone would otherwise relitigate, or to set up or update .brain/ in a repo
 ---
 
 # Brain
 
-`.brain/` is the project's durable memory: what a fresh session needs to know and cannot get from the code or git history. Reading is plain search (`rg --hidden <pattern> .brain`). This skill covers writing.
-
-**Set up:** the user runs `/brain:setup`, which prepares the repo in one rerunnable pass. Its scaffold step is `python3 ${CLAUDE_SKILL_DIR}/scripts/brain.py init` from the repo root, which also writes the tracker mapping (`docs/agents/` and the `## Agent skills` block) from `templates/`, refreshes copies it wrote that nobody edited, lists the ones it left, and never overwrites anything else. `brain.py doctor` prints `ok` or `missing` for each prerequisite of the factory.
+`.brain/` holds what a fresh session needs and cannot get from the code or git: why things are the way they are, what words mean here, and what did not work. Read it by search: `rg --hidden <pattern> .brain`. Plain `rg` skips hidden directories.
 
 ## What goes where
 
-| File | Write when | Format |
-|------|-----------|--------|
-| `glossary.md` | A project term, acronym or overloaded word comes up that a newcomer would misread | `## Term`, then one to three sentences. Alphabetical. |
-| `backlog.md` | Work is deferred, a follow-up is spotted, or the user says "later" | `- [ ] item` at the top. Delete the line when the work is done or dropped; git history keeps it |
-| `capabilities.md` | Work ships that changes what the project can do, typically closing a backlog item | `- YYYY-MM-DD: capability` at the top, stated as what it does now, like a changelog line |
-| `principles.md` | The repo's engineering standard changes | `## Name: rule in one line`, then bullets. Seeded from ub-mode; edit it to fit the repo, and keep each heading to one line because the digest lists them |
-| `decisions.md` | A choice is made that someone would otherwise relitigate: costly to reverse, or a real choice between alternatives | Append `## YYYY-MM-DD: choice`, the heading stating the choice, then one paragraph of at most ~80 words: why in one or two sentences, then `Lost:` in one. Leave out how it was built; code and git hold that. A decision that needs more is usually two |
-| `journal/YYYY-MM-DD.md` | Before ending a session that changed something, found something, or hit a dead end, and whenever the Stop hook says there are commits the journal hasn't seen. Answering it with "nothing to add" is fine | `# YYYY-MM-DD` once, then `## topic` per entry: what happened, what was learned, what's next |
-| `queue/<NNN>-<slug>.md` | Only through the refine skill, once the user agrees an item is ready for the factory | `# title`, then `kind: feature \| defect`, `done when: …`, `spec: <path> \| none`, then the goal in a few lines. The factory takes the lowest name first and deletes the file when it ships |
-| `plans/`, `specs/` | Writing plans and specs | free-form |
-| `scripts/` | A helper is worth keeping for this repo | Executable, one-line docstring on what it does |
-| `rubrics/<artifact>.md` | The user corrects the same quality problem twice, or states a quality bar for a kind of output (report, ADR, API, UI copy) | `# <Artifact>: <the bar in one line>`, then `- [ ] criterion` lines, each checkable by reading the output |
-| `evals/<name>/` | A check of output quality or agent behaviour is worth rerunning and tests can't express it | `README.md` whose `# ` heading says what it measures, plus a runner and saved results |
+- `decisions.md`: a choice someone would otherwise relitigate, because it is costly to reverse or picked between real alternatives. Append `## YYYY-MM-DD: <the choice, stated>`, then one paragraph of at most ~80 words: why in one or two sentences, then `Lost:` in one. This is the repo's ADR log; there is no `docs/adr/`.
+- `glossary.md`: a term, acronym or overloaded word a newcomer would misread. `## Term`, one to three sentences, alphabetical.
+- `journal/YYYY-MM-DD.md`: a dead end or a lesson, written before the session ends. `# YYYY-MM-DD` once, then `## <what was learned>` per entry. Never a log of what changed: git holds that.
 
-## Rubrics and evals
+Nothing else goes in `.brain/`. Deferred work goes to the repo's issue tracker, plans and specs where the work's own process puts them, and personal or cross-project preferences to Claude's user memory.
 
-They are the project's quality bar, built up from feedback so it doesn't have to be re-explained. Anything a unit test can check goes in `tests/`, not here.
+## Principles
 
-- A rubric criterion must be checkable by reading the output: "leads with the answer", not "is clear". If you can't say what a failure looks like, it isn't a criterion yet.
-- Apply every matching rubric before calling work done and say which criteria failed. Don't quietly score yourself a pass.
-- An eval that tests Claude must run on a copy without `.brain/evals/`, because a session that has read the gold answers is no longer being tested. Rubrics are meant to be read; eval answer keys are not.
-- Record each eval run's headline result in the journal, so a later session can see the trend without rerunning it.
+1. Record the conclusion and its reason, never the transcript. If the code or `git log` already says it, write nothing.
+2. Write each heading so it reads on its own: "Grep skips .brain unless --hidden", not "Findings". Search shows headings first.
+3. One fact, one place. Search before writing; correct or extend the existing entry instead of adding a second.
+4. Current state is fixed in place; journal history is not edited. A wrong glossary entry is corrected; a journal entry stays as written.
+5. A decision that replaces another deletes the old entry, or the part that no longer holds, and says `Replaces: <old heading>`. Git keeps the old text.
+6. A decision needing more than ~80 words is usually two.
+7. Dates are absolute (`2026-12-18`), never "yesterday".
+8. Nothing private: `.brain/` is committed and shared. Credentials, customer data and people's personal details stay out.
 
-## Proposals from past sessions
+## Setup
 
-`scripts/distill.py` reads the last week's session transcripts for this repo, finds the user's corrections, preferences and quality bars, and checks the brain for contradictions: decisions that conflict, are over the length limit or no longer apply, backlog items that are done or obsolete, terms defined two ways, rubric criteria or principles that contradict a decision. It drafts both kinds into `.brain/proposals/<date>.md`. It never edits the brain itself. Run it outside the sandbox (the nested `claude` needs credentials); `--dry-run` shows the prompt without calling the model.
+In the repo root, make each step true and change nothing that already is, so a second run changes nothing:
 
-When the digest lists a pending proposals file, go through it with the user before other work: apply the accepted ones to their targets, put `user-memory` ones in Claude's user memory, and delete the file. Don't apply proposals unreviewed, because a misread correction becomes a standing rule.
+1. `.brain/decisions.md` exists and opens with:
 
-The SessionStart digest shows `## ` headings, open backlog lines and glossary terms. **Write those lines so they make sense on their own**: "## Grep skips .brain unless --hidden", not "## Findings".
+   ```
+   # Decisions
 
-## Rules
+   <!-- Append `## YYYY-MM-DD: choice`, then one paragraph of at most ~80 words: why, then `Lost:`. A decision that replaces another deletes it and says `Replaces: <old heading>`; git history keeps the old one. -->
+   ```
 
-- Record the conclusion and its reason, not the transcript. If git log or the code already says it, don't repeat it.
-- Correct wrong entries in place. A journal entry is history and stays; a glossary entry or backlog item is current state and gets fixed.
-- A decision that replaces another deletes the old entry, or the part of it that no longer holds, and says `Replaces: <old heading>`. Git history keeps the old text. Otherwise don't rewrite an old decision's reasoning.
-- Personal or cross-project preferences go in Claude's user memory, not `.brain/`. `.brain/` is about this project and is committed with it.
-- Dates are absolute (`2026-11-28`), never "yesterday" or "last week".
+2. `.brain/glossary.md` exists and opens with:
+
+   ```
+   # Glossary
+
+   <!-- One `## Term` heading per entry, one to three sentences below it. Alphabetical. -->
+   ```
+
+3. `.brain/journal/` exists. If it would be empty, add `.brain/journal/.gitkeep` so git keeps it.
+4. `CLAUDE.md` in the repo root holds this block, created if the file is missing, appended if the block is, and replaced if a `## Brain` section differs from it:
+
+   ```
+   ## Brain
+
+   Project memory is in `.brain/`: decisions.md (choices and why), glossary.md (terms), journal/ (dead ends and lessons).
+   Before asking about a term, a past choice or earlier work, search it: `rg --hidden <pattern> .brain`.
+   Use the `brain:brain` skill before writing to `.brain/`; without it, follow the format comment at the top of each file.
+   ```
+
+5. List every other path under `.brain/` that this skill does not name, left by older brain tools or by other plugins, and ask the person which to delete, keep or move. Delete nothing unasked. Files another installed plugin owns, such as a tracker's `backlog.md` or `queue/`, stay unless the person says otherwise.

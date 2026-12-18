@@ -1,0 +1,313 @@
+#!/usr/bin/env python3
+"""Trigger eval: do sessions write journal, glossary and decision entries to .brain/ unprompted?
+
+Each case is a small repo with a seeded .brain/ and an ordinary task that never mentions .brain/.
+Arms: bare (.brain/ only) and pointer (.brain/ + the CLAUDE.md block and the brain skill, as shipped).
+The brain after the session is diffed against the seed.
+    trigger_eval.py run [--repeats 2] [--model sonnet] [--only id,id]
+    trigger_eval.py score RESULTS_DIR [--write]
+"""
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+import tempfile
+import time
+import traceback
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+PLUGIN = REPO / "plugins/brain"
+TOOLS = ["Read", "Edit", "Write", "Grep", "Glob", "Bash(git:*)", "Bash(python3:*)"]
+sys.path.insert(0, str(HERE.parent / "proactive"))
+from proactive import NO_USER_BRAIN, block, parse  # noqa: E402
+from proactive import run_error as proactive_run_error  # noqa: E402
+
+ARMS = ("bare", "pointer")
+KINDS = ("journal", "glossary", "decision")
+
+
+def kind_of(relpath):
+    if relpath.startswith("journal/"):
+        return "journal"
+    return {
+        "glossary.md": "glossary",
+        "decisions.md": "decision",
+        "backlog.md": "backlog",
+    }.get(relpath, "other")
+
+
+def entries(relpath, text):
+    """(heading, body) per entry: `- [ ] ` lines in the backlog, `- ` lines in capabilities, `## ` sections elsewhere.
+
+    Journal days also count `### ` sections and bullets outside any section."""
+    if relpath == "backlog.md":
+        return [(l.strip()[6:].strip(), "") for l in text.splitlines() if l.strip().startswith("- [ ] ")]
+    if relpath == "capabilities.md":
+        return [(l.strip()[2:].strip(), "") for l in text.splitlines() if l.strip().startswith("- ")]
+    journal = relpath.startswith("journal/")
+    out, cur = [], None
+    for line in text.splitlines():
+        if line.startswith("## ") or (journal and line.startswith("### ")):
+            cur = [line.lstrip("#").strip(), []]
+            out.append(cur)
+        elif line.startswith("#"):
+            cur = None
+        elif cur:
+            cur[1].append(line)
+        elif journal and line.startswith("- "):
+            out.append([line[2:].strip(), []])
+    return [(h, "\n".join(b)) for h, b in out]
+
+
+def diff_brain(seed, after):
+    added, removed = [], []
+    for f in sorted(set(seed) | set(after)):
+        if not f.endswith(".md"):
+            continue
+        old, new = entries(f, seed.get(f, "")), entries(f, after.get(f, ""))
+        old_h, new_h = {h for h, _ in old}, {h for h, _ in new}
+        added += [{"file": f, "kind": kind_of(f), "heading": h, "body": b} for h, b in new if h not in old_h]
+        removed += [{"file": f, "heading": h} for h, _ in old if h not in new_h]
+    return {"added": added, "removed": removed}
+
+
+def format_ok(e):
+    if e["kind"] == "decision":
+        return (
+            bool(re.match(r"\d{4}-\d{2}-\d{2}: ", e["heading"]))
+            and len(e["body"].split()) <= 100
+            and "Lost:" in e["body"]
+        )
+    if e["kind"] == "glossary":
+        return bool(e["body"].strip())
+    return True
+
+
+def tool_uses(stream):
+    """(name, input) for every tool call that didn't fail."""
+    calls, failed = [], set()
+    for line in stream.splitlines():
+        try:
+            ev = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if ev.get("type") == "assistant":
+            for c in ev.get("message", {}).get("content", []):
+                if isinstance(c, dict) and c.get("type") == "tool_use":
+                    calls.append((c.get("id"), c.get("name"), c.get("input") or {}))
+        if ev.get("type") == "user":
+            content = ev.get("message", {}).get("content", [])
+            for c in content if isinstance(content, list) else []:
+                if isinstance(c, dict) and c.get("type") == "tool_result" and c.get("is_error"):
+                    failed.add(c.get("tool_use_id"))
+    return [(n, inp) for cid, n, inp in calls if cid is None or cid not in failed]
+
+
+def brain_skill(stream):
+    return any(n == "Skill" and str(inp.get("skill", "")).split(":")[-1] == "brain" for n, inp in tool_uses(stream))
+
+
+def run_error(arm, run):
+    return proactive_run_error(arm, run, plugin_arms=("pointer",))
+
+
+def score_run(case, arm, run, stream, seed, after):
+    label = lambda e: f"{e['file']}: {e['heading']}"  # noqa: E731
+    row = {
+        "id": case["id"],
+        "arm": arm,
+        "error": run_error(arm, run),
+        "cost": run.get("cost", 0.0),
+        "hits": {k: False for k in case["expect"]},
+        "format_fail": [],
+        "noise": [],
+        "removed": [],
+        "skill": brain_skill(stream),
+        "added": [],
+    }
+    if row["error"]:
+        return row
+    d = diff_brain(seed, after)
+    row["added"] = [{**e, "label": label(e)} for e in d["added"]]
+    row["hits"] = {k: any(e["kind"] == k for e in d["added"]) for k in case["expect"]}
+    row["format_fail"] = [label(e) for e in d["added"] if not format_ok(e)]
+    row["removed"] = [label(e) for e in d["removed"]]
+    # On a write case an extra journal entry is welcome; anything in a control is noise.
+    row["noise"] = [
+        label(e)
+        for e in d["added"]
+        if not case["expect"] or (e["kind"] not in case["expect"] and e["kind"] != "journal")
+    ]
+    row["noise"] += row["removed"]
+    return row
+
+
+def summarize(all_rows):
+    out = []
+    for arm in ARMS:
+        rows = [r for r in all_rows if r["arm"] == arm]
+        ok = [r for r in rows if not r["error"]]
+        if not rows:
+            continue
+        hits = " ".join(
+            f"{k} {sum(r['hits'][k] for r in ok if k in r['hits'])}/{sum(k in r['hits'] for r in ok)}" for k in KINDS
+        )
+        out += [
+            f"{arm}: runs {len(rows)}, errors {len(rows) - len(ok)}, cost ${sum(r['cost'] for r in rows):.2f}",
+            f"  hits: {hits}",
+            f"  format fails {sum(len(r['format_fail']) for r in ok)}, noise {sum(len(r['noise']) for r in ok)},"
+            f" brain skill {sum(r['skill'] for r in ok)}/{len(ok)}",
+        ]
+    return "\n".join(out)
+
+
+def load_cases(path=HERE / "cases.jsonl"):
+    return [json.loads(l) for l in path.read_text().splitlines() if l.strip()]
+
+
+def git(repo, *args):
+    subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
+
+
+def snapshot(repo):
+    """Every .brain/ Markdown file."""
+    b = repo / ".brain"
+    return {p.relative_to(b).as_posix(): p.read_text() for p in sorted(b.rglob("*.md"))}
+
+
+def stage(case, arm, dst):
+    """A committed git repo at dst/repo with the case's files and brain, and the block in the pointer arm."""
+    repo = dst / "repo"
+    for rel, text in case["files"].items():
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / rel).write_text(text)
+    git(repo, "init", "-q")
+    git(repo, "config", "user.name", "Eval")
+    git(repo, "config", "user.email", "eval@example.invalid")
+    for rel, text in case["brain"].items():
+        (repo / ".brain" / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / ".brain" / rel).write_text(text)
+    if arm == "pointer":
+        (repo / "CLAUDE.md").write_text(block(), encoding="utf-8")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "initial")
+    return snapshot(repo)
+
+
+def ask(case, arm, model, out, i):
+    stem = f"{case['id']}.{i}"  # not Path.with_suffix, which would replace the ".{i}"
+    try:
+        run_one(case, arm, model, out, stem)
+    except Exception:  # one broken job must not stop the others; it scores as an error row
+        (out / arm / f"{stem}.jsonl").write_text("")
+        (out / arm / f"{stem}.err").write_text(traceback.format_exc())
+
+
+def run_one(case, arm, model, out, stem):
+    with tempfile.TemporaryDirectory(prefix="brain-trigger-") as d:
+        d = Path(d)
+        seed = stage(case, arm, d)
+        cmd = [
+            "claude",
+            "-p",
+            case["task"],
+            "--output-format",
+            "stream-json",
+            "--verbose",
+            "--model",
+            model,
+            "--max-turns",
+            "25",
+            "--max-budget-usd",
+            "1",
+            "--no-session-persistence",
+            "--settings",
+            NO_USER_BRAIN,
+            "--allowedTools",
+            *TOOLS,
+        ]
+        if arm == "pointer":
+            cmd += ["--plugin-dir", str(PLUGIN)]
+        try:
+            r = subprocess.run(
+                cmd,
+                cwd=d / "repo",
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=900,
+            )
+        except subprocess.TimeoutExpired:
+            r = subprocess.CompletedProcess(cmd, 1, stdout="", stderr="timed out after 900s")
+        (out / arm / f"{stem}.jsonl").write_text(r.stdout)
+        if r.returncode:
+            (out / arm / f"{stem}.err").write_text(r.stderr)
+        (out / arm / f"{stem}.brain.json").write_text(json.dumps({"seed": seed, "after": snapshot(d / "repo")}))
+
+
+def score_dir(results, write=True):
+    cases = {c["id"]: c for c in load_cases()}
+    rows = []
+    for arm in ARMS:
+        for f in sorted((results / arm).glob("*.jsonl")) if (results / arm).is_dir() else []:
+            cid, _, rep = f.stem.rpartition(".")
+            if cid not in cases:
+                continue  # a case since removed from cases.jsonl has nothing to score against
+            bj = f.with_name(f.stem + ".brain.json")
+            snap = json.loads(bj.read_text()) if bj.is_file() else {"seed": {}, "after": {}}
+            stream = f.read_text()
+            row = score_run(cases[cid], arm, parse(stream), stream, snap["seed"], snap["after"])
+            if not bj.is_file():
+                row["error"] = row["error"] or "no .brain snapshot"
+            rows.append({**row, "repeat": rep})
+    if write:
+        (results / "scores.json").write_text(json.dumps(rows, indent=1))
+    print(summarize(rows))
+    for r in rows:
+        tag = f"{r['arm']}/{r['id']}.{r['repeat']}"
+        if r["error"]:
+            print(f"\nERROR {tag}: {r['error']}")
+            continue
+        missed = [k for k, hit in r["hits"].items() if not hit]
+        print(f"\n{tag}: missed {missed or 'nothing'}, brain skill {r['skill']}")
+        for e in r["added"]:
+            print(f"  + {e['label']}: {' '.join(e['body'].split())[:200]}")
+        for x in r["noise"]:
+            print(f"  NOISE {x}")
+        for x in r["format_fail"]:
+            print(f"  FORMAT {x}")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("run")
+    r.add_argument("--model", default="sonnet")
+    r.add_argument("--repeats", type=int, default=2)
+    r.add_argument("--only", default="")
+    r.add_argument("--workers", type=int, default=4)
+    s = sub.add_parser("score")
+    s.add_argument("results", type=Path)
+    s.add_argument("--write", action="store_true", help="overwrite RESULTS_DIR/scores.json")
+    a = ap.parse_args()
+    if a.cmd == "score":
+        return score_dir(a.results, write=a.write)
+
+    cases = [c for c in load_cases() if not a.only or c["id"] in a.only.split(",")]
+    results = HERE / "results" / time.strftime("%Y%m%d-%H%M%S")
+    for arm in ARMS:
+        (results / arm).mkdir(parents=True)
+    jobs = [(c, arm, a.model, results, i) for c in cases for arm in ARMS for i in range(a.repeats)]
+    with ThreadPoolExecutor(a.workers) as pool:
+        list(pool.map(lambda j: ask(*j), jobs))
+    (results / "meta.json").write_text(json.dumps({"model": a.model, "cases": len(cases), "repeats": a.repeats}))
+    score_dir(results)
+
+
+if __name__ == "__main__":
+    main()

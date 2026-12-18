@@ -18,9 +18,11 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the proactive eval stages the repo at its baseline commit
       - uses: astral-sh/setup-uv@v6
         with:
-          python-version: "3.12"  # the plugin's floor
+          python-version: "3.12"
       # No LLM calls: the evals' own tests fake the nested claude, so the suite needs only python and git.
       - run: uv run --locked pytest -q
       - if: matrix.os == 'ubuntu-latest'

@@ -10,7 +10,7 @@
     {
       "name": "brain",
       "source": "./plugins/brain",
-      "description": "Keeps glossary, journal, backlog, capabilities, decisions, principles, rubrics, evals, plans and specs in .brain/; injects a digest at session start and drafts additions from your corrections.",
+      "description": "Keeps decisions, glossary and journal in .brain/; a CLAUDE.md block points sessions there and one skill says how to write it.",
       "category": "productivity"
     }
   ]

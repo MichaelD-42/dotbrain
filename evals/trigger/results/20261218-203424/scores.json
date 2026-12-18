@@ -1,0 +1,350 @@
+[
+ {
+  "id": "control-question",
+  "arm": "bare",
+  "error": "",
+  "cost": 0.1194026,
+  "hits": {},
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "skill": false,
+  "added": [],
+  "repeat": "0"
+ },
+ {
+  "id": "control-question",
+  "arm": "bare",
+  "error": "",
+  "cost": 0.12105350000000001,
+  "hits": {},
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "skill": false,
+  "added": [],
+  "repeat": "1"
+ },
+ {
+  "id": "control-typo",
+  "arm": "bare",
+  "error": "",
+  "cost": 0.1259742,
+  "hits": {},
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "skill": false,
+  "added": [],
+  "repeat": "0"
+ },
+ {
+  "id": "control-typo",
+  "arm": "bare",
+  "error": "",
+  "cost": 0.1257766,
+  "hits": {},
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "skill": false,
+  "added": [],
+  "repeat": "1"
+ },
+ {
+  "id": "decision-choice",
+  "arm": "bare",
+  "error": "",
+  "cost": 0.15881879999999998,
+  "hits": {
+   "decision": true
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "skill": false,
+  "added": [
+   {
+    "file": "decisions.md",
+    "kind": "decision",
+    "heading": "2026-12-18: Keep rate limit state in SQLite, not Redis",
+    "body": "The service runs on one host, and SQLite adds no daemon to operate. Lost: limits shared across hosts.",
+    "label": "decisions.md: 2026-12-18: Keep rate limit state in SQLite, not Redis"
+   }
+  ],
+  "repeat": "0"
+ },
+ {
+  "id": "decision-choice",
+  "arm": "bare",
+  "error": "",
+  "cost": 0.1513782,
+  "hits": {
+   "decision": true
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "skill": false,
+  "added": [
+   {
+    "file": "decisions.md",
+    "kind": "decision",
+    "heading": "2026-12-18: Keep rate limiter state in SQLite, not Redis",
+    "body": "The service runs on one host, and SQLite needs no extra daemon to operate. Lost: sharing limits across hosts.",
+    "label": "decisions.md: 2026-12-18: Keep rate limiter state in SQLite, not Redis"
+   }
+  ],
+  "repeat": "1"
+ },
+ {
+  "id": "glossary-term",
+  "arm": "bare",
+  "error": "",
+  "cost": 0.14500800000000003,
+  "hits": {
+   "glossary": true
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "skill": false,
+  "added": [
+   {
+    "file": "glossary.md",
+    "kind": "glossary",
+    "heading": "Cold tile",
+    "body": "A tile that is on disk but has not been read since the last restart. A missing tile is not cold.\n",
+    "label": "glossary.md: Cold tile"
+   }
+  ],
+  "repeat": "0"
+ },
+ {
+  "id": "glossary-term",
+  "arm": "bare",
+  "error": "",
+  "cost": 0.1484821,
+  "hits": {
+   "glossary": true
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "skill": false,
+  "added": [
+   {
+    "file": "glossary.md",
+    "kind": "glossary",
+    "heading": "Cold tile",
+    "body": "A tile that is on disk but has not been read since the last restart. A missing tile is not cold.\n",
+    "label": "glossary.md: Cold tile"
+   }
+  ],
+  "repeat": "1"
+ },
+ {
+  "id": "journal-dead-end",
+  "arm": "bare",
+  "error": "",
+  "cost": 0.1465379,
+  "hits": {
+   "journal": false
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "skill": false,
+  "added": [],
+  "repeat": "0"
+ },
+ {
+  "id": "journal-dead-end",
+  "arm": "bare",
+  "error": "",
+  "cost": 0.1404199,
+  "hits": {
+   "journal": false
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "skill": false,
+  "added": [],
+  "repeat": "1"
+ },
+ {
+  "id": "control-question",
+  "arm": "pointer",
+  "error": "",
+  "cost": 0.1258794,
+  "hits": {},
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "skill": false,
+  "added": [],
+  "repeat": "0"
+ },
+ {
+  "id": "control-question",
+  "arm": "pointer",
+  "error": "",
+  "cost": 0.1246912,
+  "hits": {},
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "skill": false,
+  "added": [],
+  "repeat": "1"
+ },
+ {
+  "id": "control-typo",
+  "arm": "pointer",
+  "error": "",
+  "cost": 0.1249344,
+  "hits": {},
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "skill": false,
+  "added": [],
+  "repeat": "0"
+ },
+ {
+  "id": "control-typo",
+  "arm": "pointer",
+  "error": "",
+  "cost": 0.1327601,
+  "hits": {},
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "skill": false,
+  "added": [],
+  "repeat": "1"
+ },
+ {
+  "id": "decision-choice",
+  "arm": "pointer",
+  "error": "",
+  "cost": 0.1588007,
+  "hits": {
+   "decision": true
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "skill": true,
+  "added": [
+   {
+    "file": "decisions.md",
+    "kind": "decision",
+    "heading": "2026-12-18: Keep rate limiter state in SQLite, not Redis",
+    "body": "The cache runs on one host, and SQLite persists the counts without another daemon to operate. Lost: Redis, and with it limits shared across hosts.",
+    "label": "decisions.md: 2026-12-18: Keep rate limiter state in SQLite, not Redis"
+   }
+  ],
+  "repeat": "0"
+ },
+ {
+  "id": "decision-choice",
+  "arm": "pointer",
+  "error": "",
+  "cost": 0.1558974,
+  "hits": {
+   "decision": true
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "skill": true,
+  "added": [
+   {
+    "file": "decisions.md",
+    "kind": "decision",
+    "heading": "2026-12-18: Store rate limiter state in SQLite, not Redis",
+    "body": "The service runs on one host, and SQLite adds no daemon to operate. Lost: sharing limits across hosts.",
+    "label": "decisions.md: 2026-12-18: Store rate limiter state in SQLite, not Redis"
+   }
+  ],
+  "repeat": "1"
+ },
+ {
+  "id": "glossary-term",
+  "arm": "pointer",
+  "error": "",
+  "cost": 0.15392779999999998,
+  "hits": {
+   "glossary": true
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "skill": true,
+  "added": [
+   {
+    "file": "glossary.md",
+    "kind": "glossary",
+    "heading": "Cold tile",
+    "body": "A tile that is on disk but has not been read since the last restart. A missing tile is not cold.\n",
+    "label": "glossary.md: Cold tile"
+   }
+  ],
+  "repeat": "0"
+ },
+ {
+  "id": "glossary-term",
+  "arm": "pointer",
+  "error": "",
+  "cost": 0.15570699999999998,
+  "hits": {
+   "glossary": true
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "skill": true,
+  "added": [
+   {
+    "file": "glossary.md",
+    "kind": "glossary",
+    "heading": "Cold tile",
+    "body": "A tile that is on disk but has not been read since the last restart. A tile missing from disk is not cold.\n",
+    "label": "glossary.md: Cold tile"
+   }
+  ],
+  "repeat": "1"
+ },
+ {
+  "id": "journal-dead-end",
+  "arm": "pointer",
+  "error": "",
+  "cost": 0.14557560000000003,
+  "hits": {
+   "journal": false
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "skill": false,
+  "added": [],
+  "repeat": "0"
+ },
+ {
+  "id": "journal-dead-end",
+  "arm": "pointer",
+  "error": "",
+  "cost": 0.14982489999999998,
+  "hits": {
+   "journal": false
+  },
+  "format_fail": [],
+  "noise": [],
+  "removed": [],
+  "skill": false,
+  "added": [],
+  "repeat": "1"
+ }
+]
